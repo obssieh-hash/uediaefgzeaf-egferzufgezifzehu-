@@ -1,0 +1,110 @@
+# Arborescence + comptes de démonstration (mots de passe dans README_comptes.txt)
+# ldapadd -x -D cn=admin,dc=hodan,dc=edu -W -f 04_annuaire.ldif
+dn: ou=personnes,dc=hodan,dc=edu
+objectClass: organizationalUnit
+ou: personnes
+
+dn: ou=groupes,dc=hodan,dc=edu
+objectClass: organizationalUnit
+ou: groupes
+
+dn: ou=services,dc=hodan,dc=edu
+objectClass: organizationalUnit
+ou: services
+
+dn: cn=fortigate,ou=services,dc=hodan,dc=edu
+objectClass: organizationalRole
+objectClass: simpleSecurityObject
+cn: fortigate
+userPassword: {SSHA}3OFDrFGfCiZ/AuopA89Ukb+rm7IcXSft
+
+dn: cn=radius,ou=services,dc=hodan,dc=edu
+objectClass: organizationalRole
+objectClass: simpleSecurityObject
+cn: radius
+userPassword: {SSHA}6nT3oi/k/r66wCT+EkElFZKg2OWGEl3K
+
+dn: cn=moodle,ou=services,dc=hodan,dc=edu
+objectClass: organizationalRole
+objectClass: simpleSecurityObject
+cn: moodle
+userPassword: {SSHA}lDmzA5rG2pcGQBT67W37u6Z4O+w3zJSg
+
+dn: uid=etu1,ou=personnes,dc=hodan,dc=edu
+objectClass: inetOrgPerson
+uid: etu1
+cn: Etudiant Un
+sn: Un
+mail: etu1@hodan.edu
+userPassword: {SSHA}dAOE7IZlM22eEq3KCQqv/1tnmtY03k4r
+
+dn: uid=etu2,ou=personnes,dc=hodan,dc=edu
+objectClass: inetOrgPerson
+uid: etu2
+cn: Etudiant Deux
+sn: Deux
+mail: etu2@hodan.edu
+userPassword: {SSHA}OSNZbXc+vyq4mx/kcsd5L+YwVQZwfYPd
+
+dn: uid=etu3,ou=personnes,dc=hodan,dc=edu
+objectClass: inetOrgPerson
+uid: etu3
+cn: Etudiant Trois
+sn: Trois
+mail: etu3@hodan.edu
+userPassword: {SSHA}Ul70QVIInBUKCRL2HQ94N0DPrA32rvtt
+
+dn: uid=prof1,ou=personnes,dc=hodan,dc=edu
+objectClass: inetOrgPerson
+objectClass: hodanMfaUser
+uid: prof1
+cn: Professeur Un
+sn: Un
+mail: prof1@hodan.edu
+userPassword: {SSHA}srQtlCGIJms8Q0oFojB0jY+d401xAxSq
+hodanTotpSecret: 7PIWHGGAN5DWD6UR
+
+dn: uid=adm1,ou=personnes,dc=hodan,dc=edu
+objectClass: inetOrgPerson
+uid: adm1
+cn: Administratif Un
+sn: Un
+mail: adm1@hodan.edu
+userPassword: {SSHA}6X74XYKXN8tir0uhTs/+PNglDcTq94o3
+
+dn: uid=itadmin,ou=personnes,dc=hodan,dc=edu
+objectClass: inetOrgPerson
+objectClass: hodanMfaUser
+uid: itadmin
+cn: Admin IT
+sn: IT
+mail: itadmin@hodan.edu
+userPassword: {SSHA}1cJrmOTxUOX6e90jjJQtgdlm12mdW6o3
+hodanTotpSecret: MSPLRA6FOAQMLR3Y
+
+dn: cn=GRP_ETU,ou=groupes,dc=hodan,dc=edu
+objectClass: groupOfNames
+cn: GRP_ETU
+member: uid=etu1,ou=personnes,dc=hodan,dc=edu
+member: uid=etu2,ou=personnes,dc=hodan,dc=edu
+member: uid=etu3,ou=personnes,dc=hodan,dc=edu
+
+dn: cn=GRP_ENS,ou=groupes,dc=hodan,dc=edu
+objectClass: groupOfNames
+cn: GRP_ENS
+member: uid=prof1,ou=personnes,dc=hodan,dc=edu
+
+dn: cn=GRP_ADM,ou=groupes,dc=hodan,dc=edu
+objectClass: groupOfNames
+cn: GRP_ADM
+member: uid=adm1,ou=personnes,dc=hodan,dc=edu
+
+dn: cn=GRP_ADMIN_FW,ou=groupes,dc=hodan,dc=edu
+objectClass: groupOfNames
+cn: GRP_ADMIN_FW
+member: uid=itadmin,ou=personnes,dc=hodan,dc=edu
+
+dn: cn=GRP_EXCLUS,ou=groupes,dc=hodan,dc=edu
+objectClass: groupOfNames
+cn: GRP_EXCLUS
+member: cn=fortigate,ou=services,dc=hodan,dc=edu

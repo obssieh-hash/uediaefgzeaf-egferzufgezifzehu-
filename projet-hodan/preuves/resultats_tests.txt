@@ -1,0 +1,168 @@
+Cahier de tests — 2026-11-29 14:27:46
+
+=== A. ISOLATION ET PORTAIL CAPTIF (VLAN 40) ===
+T01  PASS attendu=KO obtenu=KO  PC-ETU1 non authentifié -> Internet :80
+            ↳ 2026-11-29T14:27:48.774781+00:00 20.0.0.254 date=2026-11-29 time=14:27:48 devname="FG-CAMPUS-A" devid="FGVMEVLAB" vd="root" logid="0000000013" type="traffic" subtype="forward" level="warning" srcip=40.0.0.11 srcport=51374 srcintf=
+T02  PASS attendu=KO obtenu=KO  PC-ETU1 non authentifié -> SRV-MOODLE :443
+T03  PASS attendu=OK obtenu=OK  PC-ETU1 non authentifié -> portail captif 40.0.3.254:1000
+T04  PASS attendu=OK obtenu=OK  Portail : etu1 / mot de passe annuaire (LDAPS, GRP_ETU)
+            ↳ AUTH OK etu1 (GRP_ETU)
+T05  PASS attendu=KO obtenu=KO  Portail : etu2 avec mauvais mot de passe
+            ↳ AUTH ECHEC etu2
+T06  PASS attendu=OK obtenu=OK  PC-ETU1 authentifié -> Internet HTTP
+            ↳ 2026-11-29T14:27:54.334643+00:00 20.0.0.254 date=2026-11-29 time=14:27:54 devname="FG-CAMPUS-A" devid="FGVMEVLAB" vd="root" logid="0000000013" type="traffic" subtype="forward" level="notice" srcip=40.0.0.11 srcport=39032 srcintf="
+T07  PASS attendu=OK obtenu=OK  PC-ETU1 authentifié -> Moodle HTTPS (certificat PKI vérifié)
+            ↳ 2026-11-29T14:27:55.854669+00:00 20.0.0.254 date=2026-11-29 time=14:27:55 devname="FG-CAMPUS-A" devid="FGVMEVLAB" vd="root" logid="0000000013" type="traffic" subtype="forward" level="notice" srcip=40.0.0.11 srcport=41546 srcintf="
+T08  PASS attendu=KO obtenu=KO  PC-ETU1 authentifié -> Internet SSH (hors HTTP/HTTPS/DNS)
+T09  PASS attendu=KO obtenu=KO  PC-ETU1 -> PC-ETU2 (isolation client)
+            ↳ 2026-11-29T14:28:02.438729+00:00 20.0.0.254 date=2026-11-29 time=14:28:02 devname="FG-CAMPUS-A" devid="FGVMEVLAB" vd="root" logid="0000000013" type="traffic" subtype="forward" level="warning" srcip=40.0.0.11 srcport=35186 srcintf=
+T10  PASS attendu=KO obtenu=KO  PC-ETU1 -> PC-ENS
+T11  PASS attendu=KO obtenu=KO  PC-ETU1 -> SRV-SCOL :8443
+            ↳ 2026-11-29T14:28:09.958797+00:00 20.0.0.254 date=2026-11-29 time=14:28:09 devname="FG-CAMPUS-A" devid="FGVMEVLAB" vd="root" logid="0000000013" type="traffic" subtype="forward" level="warning" srcip=40.0.0.11 srcport=58546 srcintf=
+T12  PASS attendu=KO obtenu=KO  PC-ETU1 -> SRV-EXAM :443
+T13  PASS attendu=KO obtenu=KO  PC-ETU2 (non authentifié) -> Internet
+
+=== B. FILTRAGE DNS ÉTUDIANTS (profil DNS_ETU) ===
+T14  PASS attendu=OK obtenu=OK  PC-ETU1 résout casino.test -> page de blocage 40.0.3.254
+            ↳ 2026-11-29T14:28:18.480590+00:00 20.0.0.254 date=2026-11-29 time=14:28:18 devname="FG-CAMPUS-A" devid="FGVMEVLAB" vd="root" logid="1501054802" type="utm" subtype="dns" eventtype="dns-response" level="warning" srcip=40.0.0.11 qname
+T15  PASS attendu=OK obtenu=OK  PC-ETU1 résout wiki.test (autorisé)
+            ↳ réponse=8.8.8.8
+
+=== C. ENSEIGNANTS — SCOLARITÉ AVEC MFA (RADIUS LDAP+TOTP) ===
+T16  PASS attendu=KO obtenu=KO  PC-ENS sans identité -> SRV-SCOL :8443
+            ↳ 2026-11-29T14:28:23.046948+00:00 20.0.0.254 date=2026-11-29 time=14:28:23 devname="FG-CAMPUS-A" devid="FGVMEVLAB" vd="root" logid="0000000013" type="traffic" subtype="forward" level="warning" srcip=30.0.0.10 srcport=52414 srcintf=
+T17  PASS attendu=KO obtenu=KO  prof1 mot de passe SEUL (sans code TOTP)
+            ↳ AUTH ECHEC prof1
+T18  PASS attendu=KO obtenu=KO  prof1 mot de passe + MAUVAIS code TOTP
+            ↳ AUTH ECHEC prof1
+T19  PASS attendu=OK obtenu=OK  prof1 mot de passe + bon code TOTP
+            ↳ AUTH OK prof1 (GRP_ENS)
+T20  PASS attendu=OK obtenu=OK  PC-ENS authentifié (MFA) -> SRV-SCOL :8443
+            ↳ 2026-11-29T14:28:27.686751+00:00 20.0.0.254 date=2026-11-29 time=14:28:27 devname="FG-CAMPUS-A" devid="FGVMEVLAB" vd="root" logid="0000000013" type="traffic" subtype="forward" level="notice" srcip=30.0.0.10 srcport=52420 srcintf="
+T21  PASS attendu=OK obtenu=OK  PC-ENS -> Moodle 443 + Mail IMAPS 993
+T22  PASS attendu=KO obtenu=KO  PC-ENS -> SRV-EXAM
+
+=== D. ADMINISTRATIF ===
+T23  PASS attendu=KO obtenu=KO  PC-ADM sans identité -> SRV-SCOL
+T24  PASS attendu=OK obtenu=OK  PC-ADM authentifié (adm1, GRP_ADM) -> SRV-SCOL :8443
+            ↳ AUTH OK adm1 (GRP_ADM) / 2026-11-29T14:28:35.302601+00:00 20.0.0.254 date=2026-11-29 time=14:28:35 devname="FG-CAMPUS-A" devid="FGVMEVLAB" vd="root" logid="0000000013" type="traffic" subtype="forward" level="notice" srcip=35.0.0.10 srcport=54812 srcintf="
+T25  PASS attendu=KO obtenu=KO  Compte étudiant sur le portail administratif
+            ↳ AUTH ECHEC etu3
+
+=== E. MODE EXAMEN (SCH_EXAMEN) — CAMPUS 1 ET CAMPUS 2 ===
+    -> SCH_EXAMEN = 16:28-16:29 (mode examen off)
+T26  PASS attendu=OK obtenu=OK  [normal] PC-SALLE -> Internet
+T27  PASS attendu=OK obtenu=OK  [normal] PC-SALLE -> Moodle
+T28  PASS attendu=OK obtenu=OK  [normal] PC-SALLE -> SRV-EXAM
+T29  PASS attendu=OK obtenu=OK  [normal] PC-C2-SALLE -> Internet (via tunnel + campus 1)
+    -> SCH_EXAMEN = 14:27-15:28 (mode examen on)
+T30  PASS attendu=OK obtenu=OK  [EXAMEN] PC-SALLE -> SRV-EXAM
+            ↳ 2026-11-29T14:28:37.066619+00:00 20.0.0.254 date=2026-11-29 time=14:28:37 devname="FG-CAMPUS-A" devid="FGVMEVLAB" vd="root" logid="0000000013" type="traffic" subtype="forward" level="notice" srcip=45.0.0.10 srcport=57188 srcintf="
+T31  PASS attendu=KO obtenu=KO  [EXAMEN] PC-SALLE -> Internet (contournement)
+            ↳ 2026-11-29T14:28:41.638634+00:00 20.0.0.254 date=2026-11-29 time=14:28:41 devname="FG-CAMPUS-A" devid="FGVMEVLAB" vd="root" logid="0000000013" type="traffic" subtype="forward" level="warning" srcip=45.0.0.10 srcport=47134 srcintf=
+T32  PASS attendu=KO obtenu=KO  [EXAMEN] PC-SALLE -> Moodle
+T33  PASS attendu=OK obtenu=OK  [EXAMEN] PC-C2-SALLE -> SRV-EXAM (piloté par le siège)
+T34  PASS attendu=KO obtenu=KO  [EXAMEN] PC-C2-SALLE -> Internet
+            ↳ 2026-11-29T14:28:50.218644+00:00 20.0.0.254 date=2026-11-29 time=14:28:50 devname="FG-CAMPUS-A" devid="FGVMEVLAB" vd="root" logid="0000000013" type="traffic" subtype="forward" level="warning" srcip=10.0.51.10 srcport=46244 srcintf
+    -> SCH_EXAMEN = 16:28-16:29 (mode examen off)
+T35  PASS attendu=OK obtenu=OK  [désactivé] PC-SALLE et PC-C2-SALLE -> Internet de nouveau
+
+=== F. PUBLICATION (VIP) — SCOLARITÉ JAMAIS PUBLIÉE ===
+T36  PASS attendu=OK obtenu=OK  PC-EXT -> VIP Moodle 193.0.0.2:443
+            ↳ 2026-11-29T14:28:52.758550+00:00 20.0.0.254 date=2026-11-29 time=14:28:52 devname="FG-CAMPUS-A" devid="FGVMEVLAB" vd="root" logid="0000000013" type="traffic" subtype="forward" level="notice" srcip=8.8.8.8 srcport=59346 srcintf="po
+T37  PASS attendu=OK obtenu=OK  PC-EXT -> VIP Mail 193.0.0.3 :443 et :993
+T38  PASS attendu=KO obtenu=KO  PC-EXT -> 193.0.0.2:8443
+            ↳ 2026-11-29T14:28:56.326863+00:00 20.0.0.254 date=2026-11-29 time=14:28:56 devname="FG-CAMPUS-A" devid="FGVMEVLAB" vd="root" logid="0000000013" type="traffic" subtype="forward" level="warning" srcip=8.8.8.8 srcport=43400 srcintf="p
+T39  PASS attendu=KO obtenu=KO  PC-EXT -> 193.0.0.3:8443
+T40  PASS attendu=KO obtenu=KO  PC-EXT -> 193.0.0.1:8443 (FortiGate)
+            ↳ 2026-11-29T14:29:03.878920+00:00 20.0.0.254 date=2026-11-29 time=14:29:03 devname="FG-CAMPUS-A" devid="FGVMEVLAB" vd="root" logid="0000000013" type="traffic" subtype="local" level="warning" srcip=8.8.8.8 srcport=43940 srcintf="por
+T41  PASS attendu=KO obtenu=KO  PC-EXT -> 172.0.0.1:8443 (WAN2)
+T42  PASS attendu=KO obtenu=KO  PC-EXT -> 193.0.0.2:22 (refus implicite)
+            ↳ 2026-11-29T14:29:11.398904+00:00 20.0.0.254 date=2026-11-29 time=14:29:11 devname="FG-CAMPUS-A" devid="FGVMEVLAB" vd="root" logid="0000000013" type="traffic" subtype="forward" level="warning" srcip=8.8.8.8 srcport=42442 srcintf="p
+T43  PASS attendu=KO obtenu=KO  PC-EXT -> 10.0.0.10:8443 (adresse privée)
+T44  PASS attendu=KO obtenu=KO  PC-EXT -> administration FortiGate 193.0.0.1:4443
+
+=== G. VPN RECHERCHE (IPsec certificats, /32 <-> /32, TCP 22) ===
+T45  PASS attendu=OK obtenu=OK  PC-RECH -> 10.0.60.10:22 via VPN_CALCUL
+            ↳ bannière=SSH-2.0-NOEUD-CALCUL / 2026-11-29T14:29:19.906687+00:00 20.0.0.254 date=2026-11-29 time=14:29:19 devname="FG-CAMPUS-A" devid="FGVMEVLAB" vd="root" logid="0000000013" type="traffic" subtype="forward" level="notice" srcip=48.0.0.10 srcport=54122 srcintf="
+T46  PASS attendu=KO obtenu=KO  PC-ENS -> 10.0.60.10:22
+T47  PASS attendu=KO obtenu=KO  PC-RECH -> 10.0.60.11:22
+T48  PASS attendu=OK obtenu=OK  Compteurs ESP du tunnel RECH (FG-CALCUL)
+            ↳ in  8e61776a,    216 bytes
+
+=== H. CAMPUS 2 (VPN_C2) ===
+T49  PASS attendu=OK obtenu=OK  PC-C2 -> Moodle via tunnel
+            ↳ 2026-11-29T14:29:27.466521+00:00 20.0.0.254 date=2026-11-29 time=14:29:27 devname="FG-CAMPUS-A" devid="FGVMEVLAB" vd="root" logid="0000000013" type="traffic" subtype="forward" level="notice" srcip=10.0.50.10 srcport=34258 srcintf=
+T50  PASS attendu=KO obtenu=KO  PC-C2 sans identité -> SRV-SCOL
+T51  PASS attendu=OK obtenu=OK  PC-C2 -> Internet (sortie locale campus 2)
+
+=== I. ADMINISTRATION DURCIE ===
+T52  PASS attendu=OK obtenu=OK  PC-ADM-IT -> FortiGate :4443
+T53  PASS attendu=KO obtenu=KO  PC-ETU1 -> FortiGate :4443
+            ↳ 2026-11-29T14:29:34.054705+00:00 20.0.0.254 date=2026-11-29 time=14:29:34 devname="FG-CAMPUS-A" devid="FGVMEVLAB" vd="root" logid="0000000013" type="traffic" subtype="local" level="warning" srcip=40.0.0.11 srcport=41448 srcintf="v
+T54  PASS attendu=OK obtenu=OK  PC-ADM-IT -> SRV-SCOL SSH (administration)
+
+=== J. ANNUAIRE ===
+T55  PASS attendu=OK obtenu=OK  FortiGate -> LDAPS 636 (certificat PKI), memberOf=GRP_ENS
+T56  PASS attendu=KO obtenu=KO  Étudiant lit le secret TOTP d'un enseignant (ACL)
+
+=== K. DOUBLE WAN — BASCULE ===
+T57  PASS attendu=OK obtenu=OK  Lien FAI-1 coupé : PC-ETU1 -> Internet sort par WAN2 (NAT 172.0.0.1)
+            ↳ INTERNET OK port 80 client 172.0.0.1
+T58  PASS attendu=OK obtenu=OK  Lien FAI-1 rétabli : retour sur WAN1 (NAT 193.0.0.1)
+            ↳ INTERNET OK port 80 client 193.0.0.1
+
+=== L. EXCLUSION D'UN ÉTUDIANT EN < 5 MIN ===
+T59  PASS attendu=OK obtenu=OK  etu3 authentifié -> Internet
+            ↳ AUTH OK etu3 (GRP_ETU)
+T60  PASS attendu=KO obtenu=KO  etu3 exclu (annuaire + déconnexion) -> Internet
+            ↳ coupé en 0.12 s (< 300 s) / 2026-11-29T14:29:38.786328+00:00 20.0.0.254 date=2026-11-29 time=14:29:38 devname="FG-CAMPUS-A" devid="FGVMEVLAB000001" vd="root" logid="0102043040" type="event" subtype="user" level="notice" logdesc="Authentication logout" srcip=
+T61  PASS attendu=KO obtenu=KO  etu3 exclu tente de se ré-authentifier
+            ↳ AUTH ECHEC etu3
+
+=== M. PRIORITÉ EXAMEN (shaping) ===
+T62  PASS attendu=OK obtenu=OK  [EXAMEN] étudiants bridés, examen prioritaire
+            ↳ étudiant=19.2 Mbit/s ; salle->SRV-EXAM=8590.4 Mbit/s
+T63  PASS attendu=OK obtenu=OK  [normal] étudiants non bridés
+            ↳ étudiant=7745.6 Mbit/s
+
+=== N. SCÉNARIO D'INCIDENT (hameçonnage enseignant) ===
+  Étape 1-2 : l'étudiant (PC-ETU2, Wi-Fi étudiant) a le mot de passe de prof1
+T64  PASS attendu=KO obtenu=KO  Portail étudiant avec le compte prof1
+            ↳ AUTH ECHEC prof1 / 2026-11-29T14:29:54.703349+00:00 20.0.0.254 date=2026-11-29 time=14:29:54 devname="FG-CAMPUS-A" devid="FGVMEVLAB000001" vd="root" logid="0102043008" type="event" subtype="user" level="warning" logdesc="Authentication failed" srcip
+T65  PASS attendu=KO obtenu=KO  PC-ETU2 -> SRV-SCOL :8443 (même authentifié)
+            ↳ 2026-11-29T14:29:58.282880+00:00 20.0.0.254 date=2026-11-29 time=14:29:58 devname="FG-CAMPUS-A" devid="FGVMEVLAB" vd="root" logid="0000000013" type="traffic" subtype="forward" level="warning" srcip=40.0.0.12 srcport=39672 srcintf=
+  Étape 3 : depuis une salle en mode examen, contournement vers Internet et Moodle
+T66  PASS attendu=KO obtenu=KO  PC-SALLE [EXAMEN] -> Internet 443
+            ↳ 2026-11-29T14:30:02.922605+00:00 20.0.0.254 date=2026-11-29 time=14:30:02 devname="FG-CAMPUS-A" devid="FGVMEVLAB" vd="root" logid="0000000013" type="traffic" subtype="forward" level="warning" srcip=45.0.0.10 srcport=59102 srcintf=
+T67  PASS attendu=KO obtenu=KO  PC-SALLE [EXAMEN] -> Moodle
+
+=== O. SIEM — ALERTES ===
+T68  PASS attendu=OK obtenu=OK  prof1 (MFA) depuis le campus 2 -> SRV-SCOL
+            ↳ AUTH OK prof1 (GRP_ENS)
+A1   PASS attendu=OK obtenu=OK  Alerte SIEM A1_COMPTE_ENS_DEPUIS_VLAN_ETU
+            ↳ ALERTE 2026-11-29 14:29:54 A1_COMPTE_ENS_DEPUIS_VLAN_ETU user=prof1 srcip=40.0.0.12 : compte enseignant utilisé depuis le VLAN ETUDIANTS (action=authentication, policy=-)
+A2   PASS attendu=OK obtenu=OK  Alerte SIEM A2_PARTAGE_COMPTE_ENS
+            ↳ ALERTE 2026-11-29 14:30:09 A2_PARTAGE_COMPTE_ENS user=prof1 vu sur CAMPUS1 (30.0.0.10) puis CAMPUS2 (10.0.50.10) en 100 s (< 10 min)
+A3   PASS attendu=OK obtenu=OK  Alerte SIEM A3_BALAYAGE_ETUDIANT
+            ↳ ALERTE 2026-11-29 14:30:08 A3_BALAYAGE_ETUDIANT srcip=40.0.0.11 : 51 refus en 5 min (balayage)
+A4   PASS attendu=OK obtenu=OK  Alerte SIEM A4_SCOL_HORS_HORAIRES
+            ↳ ALERTE 2026-11-28 23:40:00 A4_SCOL_HORS_HORAIRES accès SRV-SCOL hors horaires : user=adm1 srcip=35.0.0.10
+A5   PASS attendu=OK obtenu=OK  Alerte SIEM A5_EXAMEN_ACTIF_APRES_FIN
+            ↳ ALERTE 2026-11-28 12:45:00 A5_EXAMEN_ACTIF_APRES_FIN la règle SALLES_MODE_EXAMEN_REFUS bloque encore à 12:45 (fin planifiée 12:00) srcip=45.0.0.10
+A6   PASS attendu=OK obtenu=OK  Alerte SIEM A6_ADMIN_HORS_HORAIRES
+            ↳ ALERTE 2026-11-28 02:10:00 A6_ADMIN_HORS_HORAIRES connexion administrateur user=itadmin ui=https(20.0.0.10) hors horaires
+A7   PASS attendu=OK obtenu=OK  Alerte SIEM A7_ECHECS_VPN_REPETES
+            ↳ ALERTE 2026-11-29 10:05:00 A7_ECHECS_VPN_REPETES 5 échecs VPN depuis 8.8.8.8 en 5 min
+A8   PASS attendu=OK obtenu=OK  Alerte SIEM A8_VOLUME_SORTANT_ANORMAL
+            ↳ ALERTE 2026-11-29 10:10:00 A8_VOLUME_SORTANT_ANORMAL srcip=48.0.0.10 a envoyé 900000000 octets vers Internet en 10 min
+T69  PASS attendu=OK obtenu=OK  Journalisation des connexions MFA (RADIUS -> SIEM)
+            ↳ 2026-11-29T14:28:25.802434+00:00 20.0.0.5 Nov 29 14:28:25 vm radiusd: hodan-radius action=reject user="prof1" reason="code OTP absent" client=20.0.0.2
+T70  PASS attendu=OK obtenu=OK  Refus implicite journalisé
+            ↳ 40 lignes policyid=0 dans le SIEM
+
+=== P. PKI — RÉVOCATION D'UN CERTIFICAT IPsec ===
+T71  PASS attendu=KO obtenu=KO  Tunnel recherche après révocation du certificat FG-CAMPUS-VPN
+            ↳ 14[CFG] certificate was revoked on Nov 29 14:30:12 UTC 2026, reason: key compromise / FG-CAMPUS : 1 AUTHENTICATION_FAILED
+
+TOTAL : 79 PASS / 0 FAIL  (79 tests)

@@ -1,0 +1,3 @@
+2026-11-29T14:28:25.802434+00:00 20.0.0.5 Nov 29 14:28:25 vm radiusd: hodan-radius action=reject user="prof1" reason="code OTP absent" client=20.0.0.254
+2026-11-29T14:28:26.589016+00:00 20.0.0.5 Nov 29 14:28:26 vm radiusd: hodan-radius action=reject user="prof1" reason="mot de passe ou OTP invalide" client=20.0.0.254
+2026-11-29T14:28:27.664203+00:00 20.0.0.5 Nov 29 14:28:27 vm radiusd: hodan-radius action=accept user="prof1" group="GRP_ENS" client=20.0.0.254

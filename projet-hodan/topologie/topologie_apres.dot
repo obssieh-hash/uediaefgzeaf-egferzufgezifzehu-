@@ -1,0 +1,69 @@
+graph G {
+  graph [rankdir=TB, splines=true, nodesep=0.35, ranksep=0.55, fontname="Helvetica", bgcolor="white",
+         label="Université Hodan — Topologie GNS3 APRÈS (cible)\n193.0.0.0/24 & 172.0.0.0/24 = Internet simulé", labelloc=t, fontsize=20];
+  node [fontname="Helvetica", fontsize=10, style="filled,rounded", shape=box];
+  edge [fontname="Helvetica", fontsize=8, color="#555555"];
+
+  subgraph cluster_inet {
+    label="INTERNET SIMULÉ"; style="rounded,dashed"; color="#999999"; fontsize=12;
+    PCEXT [label="PC-EXT / « Internet »\n8.8.8.8/24  gw 8.8.8.1\n(HTTP/HTTPS/DNS + client externe)", fillcolor="#eeeeee"];
+    FAI1 [label="FAI-1 (Cisco c7200)\nFa0/0 193.0.0.62/26\nFa0/1 193.0.0.94/29\nFa1/0 100.64.0.1/30\nFa1/1 8.8.8.1/24", fillcolor="#f5d48a", shape=box];
+    FAI2 [label="FAI-2 (Cisco c7200)\nFa0/0 172.0.0.30/27\nFa0/1 172.0.0.46/28\nFa1/0 100.64.0.2/30", fillcolor="#f5d48a"];
+    SWW1 [label="SW-WAN1\n193.0.0.0/26", shape=box, fillcolor="#dddddd", style="filled"];
+    SWW2 [label="SW-WAN2\n172.0.0.0/27", shape=box, fillcolor="#dddddd", style="filled"];
+  }
+
+  subgraph cluster_c1 {
+    label="CAMPUS PRINCIPAL (Djibouti)"; style="rounded"; color="#1f6f8b"; fontsize=13;
+    FGA [label="FG-CAMPUS-A (FortiGate-VM)\nHA PRIMAIRE prio 200\nport1 193.0.0.1/26 (WAN1)\nport2 172.0.0.1/27 (WAN2)\nport3 trunk VLAN 10..48\nport4 60.0.0.254/24 (DMZ)\nVIP 193.0.0.2 Moodle / .3 Mail", fillcolor="#e05a47", fontcolor="white"];
+    FGB [label="FG-CAMPUS-B (FortiGate-VM)\nHA SECONDAIRE prio 100\n(config synchronisée)", fillcolor="#e88a7c", fontcolor="white"];
+    SWDMZ [label="SW-DMZ\n60.0.0.0/24", fillcolor="#dddddd", style="filled"];
+    MOODLE [label="SRV-MOODLE\n60.0.0.10 (443)", fillcolor="#fbe3c4"];
+    MAIL [label="SRV-MAIL\n60.0.0.11 (443/993)", fillcolor="#fbe3c4"];
+    CORE [label="SW-CŒUR (IOSvL2)\ntrunk 10,20,30,35,40,45,48\nports VLAN40 = protected", fillcolor="#9fc5e8"];
+    SALLES [label="SW-SALLES\n(VLAN 45)", fillcolor="#9fc5e8"];
+
+    V10 [label="VLAN 10 SERVEURS 10.0.0.0/24 gw .254\nSRV-SCOL 10.0.0.10 (8443)\nSRV-EXAM 10.0.0.20 (443)", fillcolor="#d9ead3"];
+    V20 [label="VLAN 20 IT 20.0.0.0/24 gw .254\nSRV-LDAP+RADIUS 20.0.0.5\nSRV-CA 20.0.0.6 · SRV-SIEM 20.0.0.7\nPC-ADM-IT 20.0.0.10", fillcolor="#d9ead3"];
+    V30 [label="VLAN 30 ENSEIGNANTS 30.0.0.0/24\ngw .254 · PC-ENS 30.0.0.10", fillcolor="#cfe2f3"];
+    V35 [label="VLAN 35 ADMINISTRATIF 35.0.0.0/24\ngw .254 · PC-ADM 35.0.0.10", fillcolor="#cfe2f3"];
+    V40 [label="VLAN 40 ÉTUDIANTS BYOD 40.0.0.0/22\ngw 40.0.3.254 · portail captif\nPC-ETU1 .0.11 · ETU2 .0.12 · ETU3 .0.13\n(DHCP 40.0.0.10–40.0.3.200)", fillcolor="#fff2cc"];
+    V45 [label="VLAN 45 SALLES-EXAMEN 45.0.0.0/24\ngw .254 · PC-SALLE 45.0.0.10", fillcolor="#f4cccc"];
+    V48 [label="VLAN 48 RECHERCHE 48.0.0.0/24\ngw .254 · PC-RECH 48.0.0.10", fillcolor="#d9d2e9"];
+  }
+
+  subgraph cluster_c2 {
+    label="CAMPUS 2"; style="rounded"; color="#38761d"; fontsize=13;
+    FGC2 [label="FG-CAMPUS2 (FortiGate-VM)\nport1 172.0.0.40/28 gw .46\nport2 trunk 50,51", fillcolor="#e05a47", fontcolor="white"];
+    SWC2 [label="SW-C2", fillcolor="#9fc5e8"];
+    C2A [label="VLAN 50 10.0.50.0/24 gw .254\nPC-C2 10.0.50.10", fillcolor="#cfe2f3"];
+    C2B [label="VLAN 51 SALLE EXAMEN C2\n10.0.51.0/24 gw .254\nPC-C2-SALLE 10.0.51.10", fillcolor="#f4cccc"];
+  }
+
+  subgraph cluster_calc {
+    label="CENTRE DE CALCUL PARTENAIRE"; style="rounded"; color="#674ea7"; fontsize=13;
+    FGCALC [label="FG-CALCUL (FortiGate-VM)\nport1 193.0.0.90/29 gw .94\nport2 10.0.60.254/24", fillcolor="#e05a47", fontcolor="white"];
+    SWCALC [label="SW-CALC", fillcolor="#dddddd"];
+    NCALC [label="NŒUD-CALCUL 10.0.60.10 (SSH 22)\nNŒUD-2 10.0.60.11 (test refus)", fillcolor="#d9d2e9"];
+  }
+
+  PCEXT -- FAI1 [label="8.8.8.0/24"];
+  FAI1 -- FAI2 [label="backbone 100.64.0.0/30", penwidth=2];
+  FAI1 -- SWW1; FAI2 -- SWW2;
+  SWW1 -- FGA [label="port1"]; SWW1 -- FGB [label="port1"];
+  SWW2 -- FGA [label="port2"]; SWW2 -- FGB [label="port2"];
+  FGA -- FGB [label="HA heartbeat\nport5 + port6", color="#cc0000", style=bold];
+  FGA -- SWDMZ [label="port4"]; FGB -- SWDMZ [label="port4"];
+  SWDMZ -- MOODLE; SWDMZ -- MAIL;
+  FGA -- CORE [label="port3 trunk"]; FGB -- CORE [label="port3 trunk"];
+  CORE -- V10; CORE -- V20; CORE -- V30; CORE -- V35; CORE -- V40; CORE -- V48;
+  CORE -- SALLES [label="trunk"]; SALLES -- V45;
+
+  FAI2 -- FGC2 [label="172.0.0.32/28"];
+  FGC2 -- SWC2 [label="port2 trunk"]; SWC2 -- C2A; SWC2 -- C2B;
+  FAI1 -- FGCALC [label="193.0.0.88/29"];
+  FGCALC -- SWCALC [label="port2"]; SWCALC -- NCALC;
+
+  FGA -- FGC2 [label="IPsec VPN_C2 (PSK)\nprimaire WAN2 / secours WAN1\n0.0.0.0/0 route-based", style=dashed, color="#38761d", penwidth=2, constraint=false];
+  FGA -- FGCALC [label="IPsec VPN_CALCUL (certificats PKI)\n48.0.0.10/32 ↔ 10.0.60.10/32 TCP22", style=dashed, color="#674ea7", penwidth=2, constraint=false];
+}

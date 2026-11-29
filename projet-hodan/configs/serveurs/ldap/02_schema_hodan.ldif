@@ -1,0 +1,7 @@
+# Schéma Hodan : secret TOTP (MFA) stocké dans l'annuaire
+# ldapadd -Y EXTERNAL -H ldapi:/// -f 02_schema_hodan.ldif
+dn: cn=hodan,cn=schema,cn=config
+objectClass: olcSchemaConfig
+cn: hodan
+olcAttributeTypes: ( 1.3.6.1.4.1.64999.1.1 NAME 'hodanTotpSecret' DESC 'Secret TOTP base32 (MFA)' EQUALITY caseExactMatch SYNTAX 1.3.6.1.4.1.1466.115.121.1.15 SINGLE-VALUE )
+olcObjectClasses: ( 1.3.6.1.4.1.64999.2.1 NAME 'hodanMfaUser' DESC 'Utilisateur avec MFA' SUP top AUXILIARY MAY hodanTotpSecret )

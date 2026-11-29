@@ -1,0 +1,29 @@
+flush ruleset
+table inet fgc2 {
+  chain input {
+    type filter hook input priority 0; policy drop;
+    iif lo accept
+    ct state established,related accept
+    icmp type echo-request accept
+    iifname "port1" udp dport { 500, 4500 } accept
+    iifname "ipsec0" ip saddr 20.0.0.0/24 tcp dport { 22, 4443 } accept
+    log prefix "FGT=FG-CAMPUS2 p=local " drop
+  }
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+    ct state established,related accept
+    ct state invalid drop
+    iifname "vlan50" oifname "ipsec0" ip daddr { 10.0.0.0/24, 60.0.0.0/24 } tcp dport { 443, 8443 } log prefix "FGT=FG-CAMPUS2 p=c2-1 " accept
+    iifname "vlan50" oifname "ipsec0" ip daddr 20.0.0.254 tcp dport 1000 log prefix "FGT=FG-CAMPUS2 p=c2-1 " accept
+    iifname "vlan51" oifname "ipsec0" tcp dport { 80, 443 } log prefix "FGT=FG-CAMPUS2 p=c2-2 " accept
+    iifname "vlan51" oifname "ipsec0" meta l4proto { tcp, udp } th dport 53 log prefix "FGT=FG-CAMPUS2 p=c2-2 " accept
+    iifname "vlan50" oifname "port1" tcp dport { 80, 443 } log prefix "FGT=FG-CAMPUS2 p=c2-3 " accept
+    iifname "vlan50" oifname "port1" meta l4proto { tcp, udp } th dport 53 log prefix "FGT=FG-CAMPUS2 p=c2-3 " accept
+    iifname "ipsec0" ip saddr 20.0.0.0/24 oifname "vlan50" tcp dport 22 log prefix "FGT=FG-CAMPUS2 p=c2-4 " accept
+    log prefix "FGT=FG-CAMPUS2 p=0 " drop
+  }
+  chain postrouting {
+    type nat hook postrouting priority 100;
+    oifname "port1" masquerade
+  }
+}

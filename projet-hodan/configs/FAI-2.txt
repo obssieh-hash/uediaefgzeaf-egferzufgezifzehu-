@@ -1,0 +1,29 @@
+! ============================================================
+! FAI-2 — Cisco c7200 (Dynamips) — Fournisseur d'accès n°2
+! ============================================================
+enable
+configure terminal
+hostname FAI-2
+no ip domain-lookup
+!
+interface FastEthernet0/0
+ description WAN2 campus principal (SW-WAN2 : FG-CAMPUS-A/B port2)
+ ip address 172.0.0.30 255.255.255.224
+ no shutdown
+!
+interface FastEthernet0/1
+ description Campus 2 (FG-CAMPUS2 port1)
+ ip address 172.0.0.46 255.255.255.240
+ no shutdown
+!
+interface FastEthernet1/0
+ description Backbone vers FAI-1
+ ip address 100.64.0.2 255.255.255.252
+ no shutdown
+!
+ip route 193.0.0.0 255.255.255.0 100.64.0.1
+ip route 8.8.8.0 255.255.255.0 100.64.0.1
+ip route 10.0.0.0 255.0.0.0 Null0
+!
+end
+write memory

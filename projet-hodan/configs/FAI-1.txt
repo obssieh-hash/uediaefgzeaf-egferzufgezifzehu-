@@ -1,0 +1,37 @@
+! ============================================================
+! FAI-1 — Cisco c7200 (Dynamips) — Fournisseur d'accès n°1
+! Slot0 C7200-IO-2FE (Fa0/0, Fa0/1) · Slot1 PA-2FE-TX (Fa1/0, Fa1/1)
+! ============================================================
+enable
+configure terminal
+hostname FAI-1
+no ip domain-lookup
+!
+interface FastEthernet0/0
+ description WAN1 campus principal (SW-WAN1 : FG-CAMPUS-A/B port1)
+ ip address 193.0.0.62 255.255.255.192
+ no shutdown
+!
+interface FastEthernet0/1
+ description Centre de calcul (FG-CALCUL port1)
+ ip address 193.0.0.94 255.255.255.248
+ no shutdown
+!
+interface FastEthernet1/0
+ description Backbone vers FAI-2
+ ip address 100.64.0.1 255.255.255.252
+ no shutdown
+!
+interface FastEthernet1/1
+ description "Internet" + PC-EXT
+ ip address 8.8.8.1 255.255.255.0
+ no shutdown
+!
+! Réseaux de FAI-2 (WAN2 campus + campus 2)
+ip route 172.0.0.0 255.255.255.0 100.64.0.2
+!
+! Un FAI ne route JAMAIS les réseaux internes de l'université
+ip route 10.0.0.0 255.0.0.0 Null0
+!
+end
+write memory

@@ -1,0 +1,11 @@
+graph G { graph [rankdir=TB, fontname="Helvetica", label="Université Hodan — Topologie AVANT (existant à auditer)", labelloc=t, fontsize=18];
+ node [fontname="Helvetica", fontsize=10, style="filled,rounded", shape=box];
+ I [label="Internet (1 seul FAI)", fillcolor="#f5d48a"];
+ FW [label="Pare-feu unique (pas de HA)\nrègles larges", fillcolor="#e05a47", fontcolor=white];
+ SW [label="Commutateur plat", fillcolor="#9fc5e8"];
+ W [label="SSID UNIQUE « HODAN »\nmot de passe affiché à l'accueil\npas de portail captif · pas d'isolation", fillcolor="#fff2cc"];
+ A [label="VLAN unique ADMIN\nPostes administratifs + SRV-MOODLE + SRV-SCOL\n(même VLAN !)", fillcolor="#f4cccc"];
+ E [label="Étudiants + enseignants + SALLES D'EXAMEN\n(même réseau Wi-Fi)", fillcolor="#f4cccc"];
+ X [label="⚠ Risques : vol de compte enseignant → notes modifiées,\nexamens non isolés, aucune traçabilité, scolarité exposée", shape=note, fillcolor="#ffffff"];
+ I -- FW -- SW; SW -- W; SW -- A; W -- E; E -- X [style=dotted];
+}

@@ -1,0 +1,2 @@
+# /etc/freeradius/3.0/dictionary  (ajouter à la fin)
+ATTRIBUTE	Hodan-Reason	3000	string

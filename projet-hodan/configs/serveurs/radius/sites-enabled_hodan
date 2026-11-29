@@ -1,0 +1,64 @@
+# /etc/freeradius/3.0/sites-enabled/hodan   (désactiver "default" et "inner-tunnel")
+# MFA : l'utilisateur saisit  <mot de passe><code TOTP 6 chiffres>
+server hodan {
+listen {
+	type = auth
+	ipaddr = *
+	port = 1812
+}
+authorize {
+	filter_username
+	# 1) séparer mot de passe et code TOTP
+	if (&User-Password =~ /^(.+)([0-9]{6})$/) {
+		update request {
+			&User-Password := "%{1}"
+			&TOTP-Password := "%{2}"
+		}
+	}
+	else {
+		update control {
+			&Hodan-Reason := "code OTP absent"
+		}
+		reject
+	}
+	# 2) seuls les enseignants et les admins pare-feu passent par ce RADIUS
+	if (!((ldap_hodan-LDAP-Group == "GRP_ENS") || (ldap_hodan-LDAP-Group == "GRP_ADMIN_FW"))) {
+		update control {
+			&Hodan-Reason := "hors GRP_ENS/GRP_ADMIN_FW"
+		}
+		reject
+	}
+	# 3) récupérer le secret TOTP (control:TOTP-Secret)
+	ldap_hodan
+	update control {
+		&Auth-Type := HODAN_MFA
+	}
+}
+authenticate {
+	Auth-Type HODAN_MFA {
+		# facteur 1 : bind LDAP avec le mot de passe
+		ldap_hodan
+		if (!ok) {
+			reject
+		}
+		# facteur 2 : code TOTP
+		totp
+	}
+}
+post-auth {
+	if (ldap_hodan-LDAP-Group == "GRP_ENS") {
+		update reply {
+			&Fortinet-Group-Name += "GRP_ENS"
+		}
+	}
+	if (ldap_hodan-LDAP-Group == "GRP_ADMIN_FW") {
+		update reply {
+			&Fortinet-Group-Name += "GRP_ADMIN_FW"
+		}
+	}
+	linelog_hodan
+	Post-Auth-Type REJECT {
+		linelog_hodan
+	}
+}
+}

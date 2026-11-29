@@ -1,0 +1,22 @@
+SW-CŒUR — variante "Ethernet switch" intégré GNS3 (si pas d'IOSvL2)
+Clic droit > Configure. ATTENTION : le switch intégré ne sait PAS isoler les
+ports ; l'isolation reste alors assurée par la règle FortiGate 101 uniquement
+si les PC-ETU sont configurés en /32 (voir VPCS.txt). Préférer IOSvL2.
+
+Port | Type  | VLAN | Raccordé à
+-----+-------+------+------------------------------
+ 0   | dot1q |  1   | FG-CAMPUS-A port3
+ 1   | dot1q |  1   | FG-CAMPUS-B port3
+ 2   | dot1q |  1   | SW-SALLES port0
+ 3   | access|  10  | SRV-SCOL
+ 4   | access|  10  | SRV-EXAM
+ 5   | access|  20  | SRV-LDAP
+ 6   | access|  20  | SRV-CA
+ 7   | access|  20  | SRV-SIEM
+ 8   | access|  20  | PC-ADM-IT
+ 9   | access|  30  | PC-ENS
+10   | access|  35  | PC-ADM
+11   | access|  40  | PC-ETU1
+12   | access|  40  | PC-ETU2
+13   | access|  40  | PC-ETU3
+14   | access|  48  | PC-RECH

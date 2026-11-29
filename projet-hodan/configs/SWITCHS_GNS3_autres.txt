@@ -1,0 +1,32 @@
+Commutateurs "Ethernet switch" intégrés GNS3 (Clic droit > Configure)
+
+SW-SALLES (campus 1)
+ Port | Type   | VLAN | Raccordé à
+ 0    | dot1q  | 1    | SW-CŒUR Gi0/2 (trunk)
+ 1    | access | 45   | PC-SALLE  (45.0.0.10)
+ 2    | access | 45   | PC-SALLE2 (optionnel, DHCP)
+
+SW-C2 (campus 2)
+ 0    | dot1q  | 1    | FG-CAMPUS2 port2
+ 1    | access | 50   | PC-C2       (10.0.50.10)
+ 2    | access | 51   | PC-C2-SALLE (10.0.51.10)
+
+SW-DMZ (tous en access VLAN 1)
+ 0 FG-CAMPUS-A port4 · 1 FG-CAMPUS-B port4 · 2 SRV-MOODLE · 3 SRV-MAIL
+
+SW-WAN1 (access VLAN 1)
+ 0 FAI-1 Fa0/0 · 1 FG-CAMPUS-A port1 · 2 FG-CAMPUS-B port1
+
+SW-WAN2 (access VLAN 1)
+ 0 FAI-2 Fa0/0 · 1 FG-CAMPUS-A port2 · 2 FG-CAMPUS-B port2
+
+SW-CALC (access VLAN 1)
+ 0 FG-CALCUL port2 · 1 NŒUD-CALCUL (10.0.60.10) · 2 NŒUD-2 (10.0.60.11)
+
+Liens directs (sans switch)
+ FAI-1 Fa0/1  <-> FG-CALCUL port1
+ FAI-1 Fa1/0  <-> FAI-2 Fa1/0
+ FAI-1 Fa1/1  <-> PC-EXT
+ FAI-2 Fa0/1  <-> FG-CAMPUS2 port1
+ FG-CAMPUS-A port5 <-> FG-CAMPUS-B port5  (heartbeat HA)
+ FG-CAMPUS-A port6 <-> FG-CAMPUS-B port6  (heartbeat HA)

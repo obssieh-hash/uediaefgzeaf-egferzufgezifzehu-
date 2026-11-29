@@ -1,0 +1,13 @@
+# /etc/freeradius/3.0/mods-enabled/linelog_hodan  -> syslog local4 -> SIEM
+linelog linelog_hodan {
+	filename = syslog
+	syslog_facility = local4
+	syslog_severity = info
+	format = ""
+	reference = "messages.%{%{reply:Packet-Type}:-default}"
+	messages {
+		default = "hodan-radius action=unknown user=\"%{User-Name}\" nas=%{NAS-IP-Address} client=%{Packet-Src-IP-Address}"
+		Access-Accept = "hodan-radius action=accept user=\"%{User-Name}\" group=\"%{reply:Fortinet-Group-Name}\" client=%{Packet-Src-IP-Address}"
+		Access-Reject = "hodan-radius action=reject user=\"%{User-Name}\" reason=\"%{%{control:Hodan-Reason}:-mot de passe ou OTP invalide}\" client=%{Packet-Src-IP-Address}"
+	}
+}

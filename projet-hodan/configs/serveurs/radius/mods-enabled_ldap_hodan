@@ -1,0 +1,44 @@
+# /etc/freeradius/3.0/mods-enabled/ldap_hodan
+ldap ldap_hodan {
+	server = 'ldap://127.0.0.1'
+	port = 389
+	identity = 'cn=radius,ou=services,dc=hodan,dc=edu'
+	password = 'ChangeMe-RadiusBind!'
+	base_dn = 'dc=hodan,dc=edu'
+	update {
+		control:TOTP-Secret	:= 'hodanTotpSecret'
+	}
+	user {
+		base_dn = "ou=personnes,${..base_dn}"
+		filter = "(uid=%{%{Stripped-User-Name}:-%{User-Name}})"
+	}
+	group {
+		base_dn = "ou=groupes,${..base_dn}"
+		filter = '(objectClass=groupOfNames)'
+		name_attribute = cn
+		membership_attribute = 'memberOf'
+		cacheable_name = 'no'
+		cacheable_dn = 'no'
+	}
+	options {
+		chase_referrals = no
+		rebind = yes
+		res_timeout = 5
+		srv_timelimit = 5
+		net_timeout = 3
+		idle = 60
+		probes = 3
+		interval = 3
+		ldap_debug = 0x0000
+	}
+	pool {
+		start = 1
+		min = 1
+		max = 8
+		spare = 2
+		uses = 0
+		retry_delay = 5
+		lifetime = 0
+		idle_timeout = 60
+	}
+}

@@ -1,0 +1,8 @@
+ALERTE 2026-11-29 14:29:54 A1_COMPTE_ENS_DEPUIS_VLAN_ETU user=prof1 srcip=40.0.0.12 : compte enseignant utilisé depuis le VLAN ETUDIANTS (action=authentication, policy=-)
+ALERTE 2026-11-29 14:30:08 A3_BALAYAGE_ETUDIANT srcip=40.0.0.11 : 51 refus en 5 min (balayage)
+ALERTE 2026-11-29 14:30:09 A2_PARTAGE_COMPTE_ENS user=prof1 vu sur CAMPUS1 (30.0.0.10) puis CAMPUS2 (10.0.50.10) en 100 s (< 10 min)
+ALERTE 2026-11-28 23:40:00 A4_SCOL_HORS_HORAIRES accès SRV-SCOL hors horaires : user=adm1 srcip=35.0.0.10
+ALERTE 2026-11-28 12:45:00 A5_EXAMEN_ACTIF_APRES_FIN la règle SALLES_MODE_EXAMEN_REFUS bloque encore à 12:45 (fin planifiée 12:00) srcip=45.0.0.10
+ALERTE 2026-11-28 02:10:00 A6_ADMIN_HORS_HORAIRES connexion administrateur user=itadmin ui=https(20.0.0.10) hors horaires
+ALERTE 2026-11-29 10:05:00 A7_ECHECS_VPN_REPETES 5 échecs VPN depuis 8.8.8.8 en 5 min
+ALERTE 2026-11-29 10:10:00 A8_VOLUME_SORTANT_ANORMAL srcip=48.0.0.10 a envoyé 900000000 octets vers Internet en 10 min

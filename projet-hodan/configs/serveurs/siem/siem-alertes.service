@@ -1,0 +1,9 @@
+# /etc/systemd/system/siem-alertes.service
+[Unit]
+Description=Moteur d'alertes SIEM Hodan
+After=rsyslog.service
+[Service]
+ExecStart=/usr/bin/python3 /opt/hodan/siem_alertes.py --follow /var/log/hodan/fortigate.log
+Restart=always
+[Install]
+WantedBy=multi-user.target
