@@ -1,0 +1,174 @@
+======================================================================
+SRV-LDAP — FreeRADIUS (MFA enseignants)
+======================================================================
+
+### 1. CONFIGURATION
+
+########## install_radius.sh
+#!/bin/bash
+# SRV-LDAP (+RADIUS) — FreeRADIUS 3.2 adossé à OpenLDAP, MFA TOTP
+set -e
+apt-get install -y freeradius freeradius-ldap freeradius-utils
+R=/etc/freeradius/3.0
+rm -f $R/sites-enabled/default $R/sites-enabled/inner-tunnel $R/mods-enabled/eap
+cp mods-enabled_ldap_hodan    $R/mods-enabled/ldap_hodan
+cp mods-enabled_linelog_hodan $R/mods-enabled/linelog_hodan
+cp sites-enabled_hodan        $R/sites-enabled/hodan
+ln -sf ../mods-available/totp $R/mods-enabled/totp
+cat clients.conf >> $R/clients.conf
+cat dictionary.hodan >> $R/dictionary
+chown -R freerad:freerad $R
+freeradius -XC && systemctl restart freeradius
+# Test :  radtest prof1 'Prof1-Hodan!<CODE>' 127.0.0.1 0 testing123   (client localhost)
+
+########## mods-enabled_ldap_hodan
+# /etc/freeradius/3.0/mods-enabled/ldap_hodan
+ldap ldap_hodan {
+	server = 'ldap://127.0.0.1'
+	port = 389
+	identity = 'cn=radius,ou=services,dc=hodan,dc=edu'
+	password = 'ChangeMe-RadiusBind!'
+	base_dn = 'dc=hodan,dc=edu'
+	update {
+		control:TOTP-Secret	:= 'hodanTotpSecret'
+	}
+	user {
+		base_dn = "ou=personnes,${..base_dn}"
+		filter = "(uid=%{%{Stripped-User-Name}:-%{User-Name}})"
+	}
+	group {
+		base_dn = "ou=groupes,${..base_dn}"
+		filter = '(objectClass=groupOfNames)'
+		name_attribute = cn
+		membership_attribute = 'memberOf'
+		cacheable_name = 'no'
+		cacheable_dn = 'no'
+	}
+	options {
+		chase_referrals = no
+		rebind = yes
+		res_timeout = 5
+		srv_timelimit = 5
+		net_timeout = 3
+		idle = 60
+		probes = 3
+		interval = 3
+		ldap_debug = 0x0000
+	}
+	pool {
+		start = 1
+		min = 1
+		max = 8
+		spare = 2
+		uses = 0
+		retry_delay = 5
+		lifetime = 0
+		idle_timeout = 60
+	}
+}
+
+########## mods-enabled_linelog_hodan
+# /etc/freeradius/3.0/mods-enabled/linelog_hodan  -> syslog local4 -> SIEM
+linelog linelog_hodan {
+	filename = syslog
+	syslog_facility = local4
+	syslog_severity = info
+	format = ""
+	reference = "messages.%{%{reply:Packet-Type}:-default}"
+	messages {
+		default = "hodan-radius action=unknown user=\"%{User-Name}\" nas=%{NAS-IP-Address} client=%{Packet-Src-IP-Address}"
+		Access-Accept = "hodan-radius action=accept user=\"%{User-Name}\" group=\"%{reply:Fortinet-Group-Name}\" client=%{Packet-Src-IP-Address}"
+		Access-Reject = "hodan-radius action=reject user=\"%{User-Name}\" reason=\"%{%{control:Hodan-Reason}:-mot de passe ou OTP invalide}\" client=%{Packet-Src-IP-Address}"
+	}
+}
+
+########## sites-enabled_hodan
+# /etc/freeradius/3.0/sites-enabled/hodan   (désactiver "default" et "inner-tunnel")
+# MFA : l'utilisateur saisit  <mot de passe><code TOTP 6 chiffres>
+server hodan {
+listen {
+	type = auth
+	ipaddr = *
+	port = 1812
+}
+authorize {
+	filter_username
+	# 1) séparer mot de passe et code TOTP
+	if (&User-Password =~ /^(.+)([0-9]{6})$/) {
+		update request {
+			&User-Password := "%{1}"
+			&TOTP-Password := "%{2}"
+		}
+	}
+	else {
+		update control {
+			&Hodan-Reason := "code OTP absent"
+		}
+		reject
+	}
+	# 2) seuls les enseignants et les admins pare-feu passent par ce RADIUS
+	if (!((ldap_hodan-LDAP-Group == "GRP_ENS") || (ldap_hodan-LDAP-Group == "GRP_ADMIN_FW"))) {
+		update control {
+			&Hodan-Reason := "hors GRP_ENS/GRP_ADMIN_FW"
+		}
+		reject
+	}
+	# 3) récupérer le secret TOTP (control:TOTP-Secret)
+	ldap_hodan
+	update control {
+		&Auth-Type := HODAN_MFA
+	}
+}
+authenticate {
+	Auth-Type HODAN_MFA {
+		# facteur 1 : bind LDAP avec le mot de passe
+		ldap_hodan
+		if (!ok) {
+			reject
+		}
+		# facteur 2 : code TOTP
+		totp
+	}
+}
+post-auth {
+	if (ldap_hodan-LDAP-Group == "GRP_ENS") {
+		update reply {
+			&Fortinet-Group-Name += "GRP_ENS"
+		}
+	}
+	if (ldap_hodan-LDAP-Group == "GRP_ADMIN_FW") {
+		update reply {
+			&Fortinet-Group-Name += "GRP_ADMIN_FW"
+		}
+	}
+	linelog_hodan
+	Post-Auth-Type REJECT {
+		linelog_hodan
+	}
+}
+}
+
+########## clients.conf
+# /etc/freeradius/3.0/clients.conf  (ajouter)
+client FG-CAMPUS {
+	ipaddr = 20.0.0.254
+	secret = ChangeMe-RadiusSecret!
+	shortname = fg-campus
+}
+client FG-CAMPUS2 {
+	ipaddr = 10.0.50.254
+	secret = ChangeMe-RadiusSecret!
+	shortname = fg-campus2
+}
+
+########## dictionary.hodan
+# /etc/freeradius/3.0/dictionary  (ajouter à la fin)
+ATTRIBUTE	Hodan-Reason	3000	string
+
+
+### 2. COMMANDES DE VÉRIFICATION
+
+freeradius -XC
+systemctl status freeradius
+radtest prof1 'Prof1-Hodan!123456' 127.0.0.1 0 testing123
+freeradius -X        # mode débogage (arrêter le service avant)

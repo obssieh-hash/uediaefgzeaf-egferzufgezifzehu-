@@ -1,0 +1,1377 @@
+======================================================================
+FG-CAMPUS-A — FortiGate F200 (HA primaire)
+======================================================================
+
+### 1. CONFIGURATION
+
+#####################################################################
+# FG-CAMPUS-A — FortiGate F200 (FortiOS 7.2 / 7.4) — HA PRIMAIRE
+# Université Hodan — campus principal
+#
+# À coller dans la console CLI, section par section, dans l'ordre.
+# Les mots de passe "ChangeMe-..." sont à remplacer.
+# Licence d'évaluation : chiffrement « low » -> voir section IPsec.
+#####################################################################
+
+#--------------------------------------------------------------------
+# 0. SYSTÈME / ADMINISTRATION DURCIE
+#--------------------------------------------------------------------
+config system global
+    set hostname "FG-CAMPUS-A"
+    set alias "FG-CAMPUS"
+    set admin-sport 4443
+    set admin-ssh-port 22
+    set admintimeout 10
+    set admin-lockout-threshold 3
+    set admin-lockout-duration 300
+    set admin-https-redirect enable
+    set strong-crypto enable
+    set gui-theme neutrino
+end
+# Fuseau horaire Djibouti (UTC+3) : choisir la valeur avec "set timezone ?"
+#   7.4 :  set timezone "Africa/Djibouti"   (sinon "Africa/Nairobi")
+config system ntp
+    set ntpsync enable
+    set type custom
+    config ntpserver
+        edit 1
+            set server "20.0.0.5"
+        next
+    end
+end
+config system dns
+    set primary 8.8.8.8
+    set secondary 20.0.0.5
+end
+
+#--------------------------------------------------------------------
+# 1. INTERFACES ET VLAN
+#--------------------------------------------------------------------
+config system interface
+    edit "port1"
+        set alias "WAN1-FAI1"
+        set mode static
+        set ip 193.0.0.1 255.255.255.192
+        set allowaccess ping
+        set role wan
+    next
+    edit "port2"
+        set alias "WAN2-FAI2"
+        set mode static
+        set ip 172.0.0.1 255.255.255.224
+        set allowaccess ping
+        set role wan
+    next
+    edit "port3"
+        set alias "TRUNK-SW-COEUR"
+        set role lan
+        set outbandwidth 100000
+    next
+    edit "port4"
+        set alias "DMZ"
+        set ip 60.0.0.254 255.255.255.0
+        set allowaccess ping
+        set role dmz
+    next
+    edit "vlan10"
+        set vdom "root"
+        set alias "SERVEURS"
+        set interface "port3"
+        set vlanid 10
+        set ip 10.0.0.254 255.255.255.0
+        set allowaccess ping
+        set role lan
+    next
+    edit "vlan20"
+        set vdom "root"
+        set alias "IT-ADMIN"
+        set interface "port3"
+        set vlanid 20
+        set ip 20.0.0.254 255.255.255.0
+        # SEUL VLAN depuis lequel on administre le FortiGate
+        set allowaccess ping https ssh
+        set role lan
+    next
+    edit "vlan30"
+        set vdom "root"
+        set alias "ENSEIGNANTS"
+        set interface "port3"
+        set vlanid 30
+        set ip 30.0.0.254 255.255.255.0
+        set allowaccess ping
+        set role lan
+        set device-identification enable
+    next
+    edit "vlan35"
+        set vdom "root"
+        set alias "ADMINISTRATIF"
+        set interface "port3"
+        set vlanid 35
+        set ip 35.0.0.254 255.255.255.0
+        set allowaccess ping
+        set role lan
+        set device-identification enable
+    next
+    edit "vlan40"
+        set vdom "root"
+        set alias "ETUDIANTS-BYOD"
+        set interface "port3"
+        set vlanid 40
+        set ip 40.0.3.254 255.255.252.0
+        set role lan
+        set device-identification enable
+        # Portail captif adossé à l'annuaire (groupe LDAP GRP_ETU)
+        set security-mode captive-portal
+        set security-groups "GRP_ETU"
+    next
+    edit "vlan45"
+        set vdom "root"
+        set alias "SALLES-EXAMEN"
+        set interface "port3"
+        set vlanid 45
+        set ip 45.0.0.254 255.255.255.0
+        set allowaccess ping
+        set role lan
+    next
+    edit "vlan48"
+        set vdom "root"
+        set alias "RECHERCHE"
+        set interface "port3"
+        set vlanid 48
+        set ip 48.0.0.254 255.255.255.0
+        set allowaccess ping
+        set role lan
+    next
+end
+
+#--------------------------------------------------------------------
+# 2. DHCP (enseignants, administratif, étudiants, salles)
+#--------------------------------------------------------------------
+config system dhcp server
+    edit 30
+        set interface "vlan30"
+        set default-gateway 30.0.0.254
+        set netmask 255.255.255.0
+        set dns-service default
+        config ip-range
+            edit 1
+                set start-ip 30.0.0.50
+                set end-ip 30.0.0.200
+            next
+        end
+    next
+    edit 35
+        set interface "vlan35"
+        set default-gateway 35.0.0.254
+        set netmask 255.255.255.0
+        set dns-service default
+        config ip-range
+            edit 1
+                set start-ip 35.0.0.50
+                set end-ip 35.0.0.200
+            next
+        end
+    next
+    edit 40
+        set interface "vlan40"
+        set default-gateway 40.0.3.254
+        set netmask 255.255.252.0
+        # DNS = le FortiGate lui-même (filtrage DNS appliqué, accessible avant authentification)
+        set dns-service local
+        set lease-time 3600
+        config ip-range
+            edit 1
+                set start-ip 40.0.0.10
+                set end-ip 40.0.3.200
+            next
+        end
+    next
+    edit 45
+        set interface "vlan45"
+        set default-gateway 45.0.0.254
+        set netmask 255.255.255.0
+        set dns-service local
+        config ip-range
+            edit 1
+                set start-ip 45.0.0.50
+                set end-ip 45.0.0.200
+            next
+        end
+    next
+end
+
+#--------------------------------------------------------------------
+# 3. OBJETS ADRESSES  (NET_<zone>, SRV_<rôle>)
+#--------------------------------------------------------------------
+config firewall address
+    edit "NET_SERVEURS"
+        set subnet 10.0.0.0 255.255.255.0
+    next
+    edit "NET_IT"
+        set subnet 20.0.0.0 255.255.255.0
+    next
+    edit "NET_ENS"
+        set subnet 30.0.0.0 255.255.255.0
+    next
+    edit "NET_ADM"
+        set subnet 35.0.0.0 255.255.255.0
+    next
+    edit "NET_ETU"
+        set subnet 40.0.0.0 255.255.252.0
+    next
+    edit "NET_SALLES"
+        set subnet 45.0.0.0 255.255.255.0
+    next
+    edit "NET_RECH"
+        set subnet 48.0.0.0 255.255.255.0
+    next
+    edit "NET_DMZ"
+        set subnet 60.0.0.0 255.255.255.0
+    next
+    edit "NET_C2"
+        set subnet 10.0.50.0 255.255.255.0
+    next
+    edit "NET_C2_SALLE"
+        set subnet 10.0.51.0 255.255.255.0
+    next
+    edit "SRV_SCOL"
+        set subnet 10.0.0.10 255.255.255.255
+    next
+    edit "SRV_EXAM"
+        set subnet 10.0.0.20 255.255.255.255
+    next
+    edit "SRV_LDAP"
+        set subnet 20.0.0.5 255.255.255.255
+    next
+    edit "SRV_CA"
+        set subnet 20.0.0.6 255.255.255.255
+    next
+    edit "SRV_SIEM"
+        set subnet 20.0.0.7 255.255.255.255
+    next
+    edit "PC_ADM_IT"
+        set subnet 20.0.0.10 255.255.255.255
+    next
+    edit "SRV_MOODLE"
+        set subnet 60.0.0.10 255.255.255.255
+    next
+    edit "SRV_MAIL"
+        set subnet 60.0.0.11 255.255.255.255
+    next
+    edit "PC_RECH"
+        set subnet 48.0.0.10 255.255.255.255
+    next
+    edit "NODE_CALCUL"
+        set subnet 10.0.60.10 255.255.255.255
+    next
+end
+
+config firewall addrgrp
+    edit "GRP_NET_CAMPUS1"
+        set member "NET_SERVEURS" "NET_IT" "NET_ENS" "NET_ADM" "NET_ETU" "NET_SALLES" "NET_RECH" "NET_DMZ"
+    next
+    edit "GRP_SRV_INTERNES"
+        set member "SRV_SCOL" "SRV_EXAM" "SRV_LDAP" "SRV_CA" "SRV_SIEM" "SRV_MOODLE" "SRV_MAIL"
+    next
+end
+
+#--------------------------------------------------------------------
+# 4. SERVICES
+#--------------------------------------------------------------------
+config firewall service custom
+    edit "HTTPS_8443"
+        set tcp-portrange 8443
+        set comment "Scolarite (SRV-SCOL)"
+    next
+    edit "LDAPS"
+        set tcp-portrange 636
+    next
+    edit "SYSLOG_UDP"
+        set udp-portrange 514
+    next
+end
+config firewall service group
+    edit "SVC_WEB"
+        set member "HTTP" "HTTPS" "DNS"
+    next
+    edit "SVC_MAIL"
+        set member "HTTPS" "IMAPS"
+    next
+end
+
+#--------------------------------------------------------------------
+# 5. VIP — publication Moodle et messagerie (la scolarité n'est JAMAIS publiée)
+#--------------------------------------------------------------------
+config firewall vip
+    edit "VIP_MOODLE"
+        set extip 193.0.0.2
+        set mappedip "60.0.0.10"
+        set extintf "port1"
+        set arp-reply enable
+        set comment "Publication Moodle 443"
+    next
+    edit "VIP_MAIL"
+        set extip 193.0.0.3
+        set mappedip "60.0.0.11"
+        set extintf "port1"
+        set arp-reply enable
+        set comment "Publication webmail 443 + IMAPS 993"
+    next
+end
+
+#--------------------------------------------------------------------
+# 6. ROUTAGE — DOUBLE WAN (même distance, priorités différentes :
+#    les 2 routes restent dans la RIB -> les tunnels de secours montent)
+#--------------------------------------------------------------------
+config router static
+    edit 1
+        set gateway 193.0.0.62
+        set device "port1"
+        set distance 10
+        set priority 1
+        set comment "Defaut via FAI-1 (principal)"
+    next
+    edit 2
+        set gateway 172.0.0.30
+        set device "port2"
+        set distance 10
+        set priority 20
+        set comment "Defaut via FAI-2 (secours)"
+    next
+    edit 3
+        set dst 10.0.50.0 255.255.254.0
+        set device "VPN_C2"
+        set distance 10
+        set comment "Campus 2 (VLAN 50 + 51) tunnel principal"
+    next
+    edit 4
+        set dst 10.0.50.0 255.255.254.0
+        set device "VPN_C2_B"
+        set distance 20
+        set comment "Campus 2 tunnel de secours (WAN1)"
+    next
+    edit 5
+        set dst 10.0.60.10 255.255.255.255
+        set device "VPN_CALCUL"
+        set distance 10
+    next
+    edit 6
+        set dst 10.0.60.10 255.255.255.255
+        set device "VPN_CALCUL_B"
+        set distance 20
+    next
+    edit 7
+        set dst 10.0.0.0 255.0.0.0
+        set blackhole enable
+        set distance 254
+        set comment "Jamais de fuite des reseaux prives vers Internet si tunnel tombe"
+    next
+end
+config system link-monitor
+    edit "MON_WAN1"
+        set srcintf "port1"
+        set server "193.0.0.62"
+        set gateway-ip 193.0.0.62
+        set protocol ping
+        set interval 500
+        set failtime 3
+        set recoverytime 5
+        set update-static-route enable
+    next
+    edit "MON_WAN2"
+        set srcintf "port2"
+        set server "172.0.0.30"
+        set gateway-ip 172.0.0.30
+        set protocol ping
+        set interval 500
+        set failtime 3
+        set recoverytime 5
+        set update-static-route enable
+    next
+end
+
+#--------------------------------------------------------------------
+# 7. ANNUAIRE (LDAP) + RADIUS (MFA enseignants) + GROUPES
+#--------------------------------------------------------------------
+# Importer d'abord le certificat de la CA (System > Certificates > Import
+# > CA certificate, fichier ca-hodan.crt de SRV-CA) : il s'appelle "CA_Cert_1"
+# -> le renommer n'est pas possible : adapter "ca-cert" ci-dessous.
+config user ldap
+    edit "SRV-LDAP"
+        set server "20.0.0.5"
+        set cnid "uid"
+        set dn "dc=hodan,dc=edu"
+        set type regular
+        set username "cn=fortigate,ou=services,dc=hodan,dc=edu"
+        set password ChangeMe-LdapBind!
+        set secure ldaps
+        set port 636
+        set ca-cert "CA_Cert_1"
+        set member-attr "memberOf"
+    next
+end
+config user radius
+    edit "SRV-RADIUS-MFA"
+        set server "20.0.0.5"
+        set secret ChangeMe-RadiusSecret!
+        set auth-type pap
+        set timeout 10
+        set comment "FreeRADIUS : LDAP + TOTP (mot de passe + 6 chiffres)"
+    next
+end
+config user group
+    edit "GRP_ETU"
+        set member "SRV-LDAP"
+        config match
+            edit 1
+                set server-name "SRV-LDAP"
+                set group-name "cn=GRP_ETU,ou=groupes,dc=hodan,dc=edu"
+            next
+        end
+    next
+    edit "GRP_ENS"
+        set member "SRV-RADIUS-MFA"
+        config match
+            edit 1
+                set server-name "SRV-RADIUS-MFA"
+                # FreeRADIUS renvoie Fortinet-Group-Name = GRP_ENS
+                set group-name "GRP_ENS"
+            next
+        end
+    next
+    edit "GRP_ADM"
+        set member "SRV-LDAP"
+        config match
+            edit 1
+                set server-name "SRV-LDAP"
+                set group-name "cn=GRP_ADM,ou=groupes,dc=hodan,dc=edu"
+            next
+        end
+    next
+    edit "GRP_ADMIN_FW"
+        set member "SRV-RADIUS-MFA"
+        config match
+            edit 1
+                set server-name "SRV-RADIUS-MFA"
+                set group-name "GRP_ADMIN_FW"
+            next
+        end
+    next
+end
+config user setting
+    set auth-type http https
+    set auth-cert "Fortinet_Factory"
+    # Délai de session : ré-authentification obligatoire. L'exclusion
+    # immédiate (< 5 min) est faite par l'API (script exclure_etudiant.sh).
+    set auth-timeout 240
+    set auth-timeout-type hard-timeout
+    set auth-lockout-threshold 5
+    set auth-lockout-duration 300
+end
+
+# Administrateurs du pare-feu authentifiés par l'annuaire (+ MFA via RADIUS)
+config system accprofile
+    edit "prof_readonly"
+        set secfabgrp read
+        set ftviewgrp read
+        set authgrp read
+        set sysgrp read
+        set netgrp read
+        set loggrp read
+        set fwgrp read
+        set vpngrp read
+        set utmgrp read
+        set wanoptgrp read
+        set wifi read
+    next
+end
+config system admin
+    edit "admin"
+        set trusthost1 20.0.0.0 255.255.255.0
+        set password ChangeMe-AdminLocal!
+    next
+    edit "ADM_ANNUAIRE"
+        set remote-auth enable
+        set accprofile "super_admin"
+        set vdom "root"
+        set wildcard enable
+        set remote-group "GRP_ADMIN_FW"
+        set trusthost1 20.0.0.0 255.255.255.0
+    next
+end
+
+#--------------------------------------------------------------------
+# 8. PLANIFICATIONS — MODE EXAMEN
+#    SCH_EXAMEN          : créneaux d'examen (base "examen")
+#    SCH_HORS_EXAMEN     : tout le reste (base "normale")
+#    -> pour la démo : modifier start/end de SCH_EXAMEN (voir runbook)
+#--------------------------------------------------------------------
+config firewall schedule recurring
+    edit "SCH_EXAMEN"
+        set day sunday monday tuesday wednesday thursday friday saturday
+        set start 08:00
+        set end 12:00
+    next
+    edit "SCH_HORS_EXAMEN_NUIT_MATIN"
+        set day sunday monday tuesday wednesday thursday friday saturday
+        set start 00:00
+        set end 08:00
+    next
+    edit "SCH_HORS_EXAMEN_APRES_MIDI"
+        set day sunday monday tuesday wednesday thursday friday saturday
+        set start 12:00
+        set end 23:59
+    next
+end
+config firewall schedule group
+    edit "SCH_HORS_EXAMEN"
+        set member "SCH_HORS_EXAMEN_NUIT_MATIN" "SCH_HORS_EXAMEN_APRES_MIDI"
+    next
+end
+
+#--------------------------------------------------------------------
+# 9. PROFILS DE SÉCURITÉ (web, DNS, applicatif, IPS)
+#--------------------------------------------------------------------
+# 9a. Filtre URL local (fonctionne SANS abonnement FortiGuard -> démontrable en GNS3)
+config webfilter urlfilter
+    edit 1
+        set name "URL_ETU"
+        config entries
+            edit 1
+                set url "*.casino.test"
+                set type wildcard
+                set action block
+            next
+            edit 2
+                set url "*.torrent.test"
+                set type wildcard
+                set action block
+            next
+            edit 3
+                set url "*.proxy-anonyme.test"
+                set type wildcard
+                set action block
+            next
+            edit 4
+                set url "*.triche-examen.test"
+                set type wildcard
+                set action block
+            next
+        end
+    next
+end
+config webfilter profile
+    edit "WF_ETU"
+        set comment "Etudiants : jeux d'argent, P2P, proxy/contournement, triche, malveillant, adulte"
+        set log-all-url enable
+        config web
+            set urlfilter-table 1
+        end
+        # Catégories FortiGuard (nécessite la licence FortiGuard ; vérifier les
+        # identifiants avec "set category ?") :
+        #  11 Gambling · 14 Pornography · 26 Malicious Websites · 59 Proxy Avoidance
+        #  61 Phishing · 62 Plagiarism · 3 Hacking · 90/91 domaines nouveaux
+        config ftgd-wf
+            set options error-allow
+            config filters
+                edit 1
+                    set category 11
+                    set action block
+                    set log enable
+                next
+                edit 2
+                    set category 14
+                    set action block
+                    set log enable
+                next
+                edit 3
+                    set category 26
+                    set action block
+                    set log enable
+                next
+                edit 4
+                    set category 59
+                    set action block
+                    set log enable
+                next
+                edit 5
+                    set category 61
+                    set action block
+                    set log enable
+                next
+                edit 6
+                    set category 62
+                    set action block
+                    set log enable
+                next
+                edit 7
+                    set category 3
+                    set action block
+                    set log enable
+                next
+            end
+        end
+    next
+end
+# 9b. Filtrage DNS (liste locale -> fonctionne hors licence)
+config dnsfilter domain-filter
+    edit 1
+        set name "DNS_BLOCK_ETU"
+        config entries
+            edit 1
+                set domain "*.casino.test"
+                set type wildcard
+                set action block
+            next
+            edit 2
+                set domain "*.torrent.test"
+                set type wildcard
+                set action block
+            next
+            edit 3
+                set domain "*.proxy-anonyme.test"
+                set type wildcard
+                set action block
+            next
+            edit 4
+                set domain "*.triche-examen.test"
+                set type wildcard
+                set action block
+            next
+        end
+    next
+end
+config dnsfilter profile
+    edit "DNS_ETU"
+        config domain-filter
+            set domain-filter-table 1
+        end
+        set log-all-domain enable
+        set block-action redirect
+        set block-botnet enable
+    next
+end
+config system dns-server
+    edit "vlan40"
+        set mode forward-only
+        set dnsfilter-profile "DNS_ETU"
+    next
+    edit "vlan45"
+        set mode forward-only
+    next
+end
+# 9c. Contrôle applicatif
+config application list
+    edit "APP_ETU"
+        set comment "Bloque P2P et proxys de contournement"
+        config entries
+            edit 1
+                # 2 = P2P ; 6 = Proxy (vérifier avec "set category ?")
+                set category 2 6
+                set action block
+                set log enable
+            next
+        end
+    next
+end
+# 9d. IPS pour les services publiés
+config ips sensor
+    edit "IPS_SRV_PUBLIES"
+        set comment "Protection Moodle et Mail publies"
+        config entries
+            edit 1
+                set severity medium high critical
+                set status enable
+                set action block
+                set log-packet enable
+            next
+        end
+    next
+end
+
+#--------------------------------------------------------------------
+# 10. LIMITATION DE DÉBIT — PRIORITÉ EXAMEN
+#--------------------------------------------------------------------
+config firewall shaper traffic-shaper
+    edit "SHP_EXAM_PRIO"
+        set guaranteed-bandwidth 20000
+        set maximum-bandwidth 100000
+        set priority high
+        set per-policy enable
+    next
+    edit "SHP_ETU_PENDANT_EXAMEN"
+        set maximum-bandwidth 20000
+        set priority low
+    next
+end
+config firewall shaping-policy
+    edit 1
+        set name "EXAMEN_PRIORITAIRE"
+        set service "HTTPS"
+        set schedule "SCH_EXAMEN"
+        set srcintf "vlan45" "VPN_C2" "VPN_C2_B"
+        set dstintf "vlan10"
+        set srcaddr "all"
+        set dstaddr "SRV_EXAM"
+        set traffic-shaper "SHP_EXAM_PRIO"
+        set traffic-shaper-reverse "SHP_EXAM_PRIO"
+    next
+    edit 2
+        set name "ETUDIANTS_BRIDES_PENDANT_EXAMEN"
+        set service "ALL"
+        set schedule "SCH_EXAMEN"
+        set srcintf "vlan40"
+        set dstintf "port1" "port2"
+        set srcaddr "NET_ETU"
+        set dstaddr "all"
+        set traffic-shaper "SHP_ETU_PENDANT_EXAMEN"
+        set traffic-shaper-reverse "SHP_ETU_PENDANT_EXAMEN"
+    next
+end
+
+#--------------------------------------------------------------------
+# 11. VPN IPsec
+#   Licence d'évaluation = chiffrement LOW : proposer ce que "set proposal ?"
+#   accepte (des-sha256 / 3des-sha256). PRODUCTION : aes256gcm-prfsha384, DH 20.
+#--------------------------------------------------------------------
+# 11a. Certificats : importer "FG-CAMPUS-VPN" (cert + clé, PKCS12) généré par SRV-CA
+config user peer
+    edit "PEER_CALCUL"
+        set ca "CA_Cert_1"
+        set cn "FG-CALCUL"
+    next
+end
+config vpn ipsec phase1-interface
+    edit "VPN_C2"
+        set interface "port2"
+        set ike-version 2
+        set peertype any
+        set net-device disable
+        set proposal 3des-sha256
+        set dhgrp 14
+        set remote-gw 172.0.0.40
+        set psksecret ChangeMe-PSK-Campus2!
+        set dpd on-idle
+        set dpd-retryinterval 5
+        set comment "Campus 2 via WAN2 (principal)"
+    next
+    edit "VPN_C2_B"
+        set interface "port1"
+        set ike-version 2
+        set peertype any
+        set net-device disable
+        set proposal 3des-sha256
+        set dhgrp 14
+        set remote-gw 172.0.0.40
+        set psksecret ChangeMe-PSK-Campus2!
+        set dpd on-idle
+        set dpd-retryinterval 5
+        set monitor "VPN_C2"
+        set comment "Campus 2 via WAN1 (secours, monte si VPN_C2 tombe)"
+    next
+    edit "VPN_CALCUL"
+        set interface "port1"
+        set ike-version 2
+        set peertype peer
+        set peer "PEER_CALCUL"
+        set authmethod signature
+        set certificate "FG-CAMPUS-VPN"
+        set net-device disable
+        set proposal 3des-sha256
+        set dhgrp 14
+        set remote-gw 193.0.0.90
+        set dpd on-idle
+        set comment "Centre de calcul - authentification par certificat PKI Hodan"
+    next
+    edit "VPN_CALCUL_B"
+        set interface "port2"
+        set ike-version 2
+        set peertype peer
+        set peer "PEER_CALCUL"
+        set authmethod signature
+        set certificate "FG-CAMPUS-VPN"
+        set net-device disable
+        set proposal 3des-sha256
+        set dhgrp 14
+        set remote-gw 193.0.0.90
+        set dpd on-idle
+        set monitor "VPN_CALCUL"
+    next
+end
+config vpn ipsec phase2-interface
+    edit "VPN_C2_P2"
+        set phase1name "VPN_C2"
+        set proposal 3des-sha256
+        set pfs enable
+        set dhgrp 14
+        set auto-negotiate enable
+        set src-subnet 0.0.0.0 0.0.0.0
+        set dst-subnet 0.0.0.0 0.0.0.0
+    next
+    edit "VPN_C2_B_P2"
+        set phase1name "VPN_C2_B"
+        set proposal 3des-sha256
+        set pfs enable
+        set dhgrp 14
+        set auto-negotiate enable
+        set src-subnet 0.0.0.0 0.0.0.0
+        set dst-subnet 0.0.0.0 0.0.0.0
+    next
+    edit "VPN_CALCUL_P2"
+        set phase1name "VPN_CALCUL"
+        set proposal 3des-sha256
+        set pfs enable
+        set dhgrp 14
+        set auto-negotiate enable
+        # Sélecteurs /32 <-> /32 et UN SEUL port (TCP 22)
+        set src-subnet 48.0.0.10 255.255.255.255
+        set dst-subnet 10.0.60.10 255.255.255.255
+        set protocol 6
+        set dst-port 22
+    next
+    edit "VPN_CALCUL_B_P2"
+        set phase1name "VPN_CALCUL_B"
+        set proposal 3des-sha256
+        set pfs enable
+        set dhgrp 14
+        set auto-negotiate enable
+        set src-subnet 48.0.0.10 255.255.255.255
+        set dst-subnet 10.0.60.10 255.255.255.255
+        set protocol 6
+        set dst-port 22
+    next
+end
+
+#--------------------------------------------------------------------
+# 12. BASE DE RÈGLES (ordre = ordre d'évaluation)
+#     Nom = <Source>_vers_<Destination> ; commentaire = besoin métier
+#--------------------------------------------------------------------
+config firewall policy
+    # ---------- ÉTUDIANTS (vlan40, portail captif) ----------
+    edit 101
+        set name "ETU_vers_ETU_ISOLATION"
+        set srcintf "vlan40"
+        set dstintf "vlan40"
+        set srcaddr "all"
+        set dstaddr "all"
+        set action deny
+        set schedule "always"
+        set service "ALL"
+        set logtraffic all
+        set comments "Isolation client : aucun trafic poste a poste etudiant"
+    next
+    edit 102
+        set name "ETU_vers_SCOL_REFUS"
+        set srcintf "vlan40"
+        set dstintf "vlan10"
+        set srcaddr "all"
+        set dstaddr "SRV_SCOL"
+        set action deny
+        set schedule "always"
+        set service "ALL"
+        set logtraffic all
+        set comments "Scolarite interdite depuis le Wi-Fi etudiant (scenario hameconnage)"
+    next
+    edit 103
+        set name "ETU_vers_MOODLE"
+        set srcintf "vlan40"
+        set dstintf "port4"
+        set srcaddr "NET_ETU"
+        set dstaddr "SRV_MOODLE"
+        set action accept
+        set schedule "always"
+        set service "HTTPS"
+        set groups "GRP_ETU"
+        set utm-status enable
+        set ssl-ssh-profile "certificate-inspection"
+        set ips-sensor "IPS_SRV_PUBLIES"
+        set logtraffic all
+        set nat disable
+        set comments "Etudiants authentifies -> plateforme pedagogique"
+    next
+    edit 104
+        set name "ETU_vers_Internet"
+        set srcintf "vlan40"
+        set dstintf "port1" "port2"
+        set srcaddr "NET_ETU"
+        set dstaddr "all"
+        set action accept
+        set schedule "always"
+        set service "SVC_WEB"
+        set groups "GRP_ETU"
+        set utm-status enable
+        set ssl-ssh-profile "certificate-inspection"
+        set webfilter-profile "WF_ETU"
+        set dnsfilter-profile "DNS_ETU"
+        set application-list "APP_ETU"
+        set logtraffic all
+        set nat enable
+        set comments "Etudiants authentifies -> Internet HTTP/HTTPS/DNS filtre"
+    next
+    # ---------- ENSEIGNANTS (vlan30) ----------
+    edit 201
+        set name "ENS_vers_SCOL_MFA"
+        set srcintf "vlan30"
+        set dstintf "vlan10"
+        set srcaddr "NET_ENS"
+        set dstaddr "SRV_SCOL"
+        set action accept
+        set schedule "always"
+        set service "HTTPS_8443"
+        set groups "GRP_ENS"
+        set logtraffic all
+        set nat disable
+        set comments "Saisie des notes : enseignant identifie + MFA (RADIUS TOTP)"
+    next
+    edit 202
+        set name "ENS_vers_MOODLE_MAIL"
+        set srcintf "vlan30"
+        set dstintf "port4"
+        set srcaddr "NET_ENS"
+        set dstaddr "SRV_MOODLE" "SRV_MAIL"
+        set action accept
+        set schedule "always"
+        set service "SVC_MAIL"
+        set logtraffic all
+        set nat disable
+        set comments "Enseignants -> Moodle et messagerie"
+    next
+    edit 203
+        set name "ENS_vers_Internet"
+        set srcintf "vlan30"
+        set dstintf "port1" "port2"
+        set srcaddr "NET_ENS"
+        set dstaddr "all"
+        set action accept
+        set schedule "always"
+        set service "SVC_WEB"
+        set utm-status enable
+        set ssl-ssh-profile "certificate-inspection"
+        set webfilter-profile "WF_ETU"
+        set logtraffic all
+        set nat enable
+        set comments "Enseignants -> Internet"
+    next
+    # ---------- ADMINISTRATIF (vlan35) ----------
+    edit 301
+        set name "ADM_vers_SCOL"
+        set srcintf "vlan35"
+        set dstintf "vlan10"
+        set srcaddr "NET_ADM"
+        set dstaddr "SRV_SCOL"
+        set action accept
+        set schedule "always"
+        set service "HTTPS_8443"
+        set groups "GRP_ADM"
+        set logtraffic all
+        set nat disable
+        set comments "Administratifs -> scolarite (identite journalisee)"
+    next
+    edit 302
+        set name "ADM_vers_MOODLE_MAIL"
+        set srcintf "vlan35"
+        set dstintf "port4"
+        set srcaddr "NET_ADM"
+        set dstaddr "SRV_MOODLE" "SRV_MAIL"
+        set action accept
+        set schedule "always"
+        set service "SVC_MAIL"
+        set logtraffic all
+        set nat disable
+    next
+    edit 303
+        set name "ADM_vers_Internet"
+        set srcintf "vlan35"
+        set dstintf "port1" "port2"
+        set srcaddr "NET_ADM"
+        set dstaddr "all"
+        set action accept
+        set schedule "always"
+        set service "SVC_WEB"
+        set utm-status enable
+        set ssl-ssh-profile "certificate-inspection"
+        set webfilter-profile "WF_ETU"
+        set logtraffic all
+        set nat enable
+    next
+    # ---------- SALLES D'EXAMEN (vlan45) + salle examen campus 2 ----------
+    edit 401
+        set name "SALLES_vers_EXAM"
+        set srcintf "vlan45" "VPN_C2" "VPN_C2_B"
+        set dstintf "vlan10"
+        set srcaddr "NET_SALLES" "NET_C2_SALLE"
+        set dstaddr "SRV_EXAM"
+        set action accept
+        set schedule "always"
+        set service "HTTPS"
+        set logtraffic all
+        set nat disable
+        set comments "Plateforme d'examen (autorisee dans les deux modes)"
+    next
+    edit 402
+        set name "SALLES_MODE_EXAMEN_REFUS"
+        set srcintf "vlan45" "VPN_C2" "VPN_C2_B"
+        set dstintf "any"
+        set srcaddr "NET_SALLES" "NET_C2_SALLE"
+        set dstaddr "all"
+        set action deny
+        set schedule "SCH_EXAMEN"
+        set service "ALL"
+        set logtraffic all
+        set comments "MODE EXAMEN : tout sauf SRV-EXAM est refuse (campus 1 ET campus 2)"
+    next
+    edit 403
+        set name "SALLES_vers_MOODLE_HORS_EXAMEN"
+        set srcintf "vlan45" "VPN_C2" "VPN_C2_B"
+        set dstintf "port4"
+        set srcaddr "NET_SALLES" "NET_C2_SALLE"
+        set dstaddr "SRV_MOODLE"
+        set action accept
+        set schedule "SCH_HORS_EXAMEN"
+        set schedule-timeout enable
+        set service "HTTPS"
+        set logtraffic all
+        set nat disable
+    next
+    edit 404
+        set name "SALLES_vers_Internet_HORS_EXAMEN"
+        set srcintf "vlan45" "VPN_C2" "VPN_C2_B"
+        set dstintf "port1" "port2"
+        set srcaddr "NET_SALLES" "NET_C2_SALLE"
+        set dstaddr "all"
+        set action accept
+        set schedule "SCH_HORS_EXAMEN"
+        set schedule-timeout enable
+        set service "SVC_WEB"
+        set utm-status enable
+        set ssl-ssh-profile "certificate-inspection"
+        set webfilter-profile "WF_ETU"
+        set dnsfilter-profile "DNS_ETU"
+        set logtraffic all
+        set nat enable
+        set comments "Hors examen : Internet filtre (salle C2 sort aussi par le campus 1)"
+    next
+    # ---------- RECHERCHE (vlan48) ----------
+    edit 501
+        set name "RECH_vers_CALCUL"
+        set srcintf "vlan48"
+        set dstintf "VPN_CALCUL" "VPN_CALCUL_B"
+        set srcaddr "PC_RECH"
+        set dstaddr "NODE_CALCUL"
+        set action accept
+        set schedule "always"
+        set service "SSH"
+        set logtraffic all
+        set nat disable
+        set comments "Labo de recherche -> noeud de calcul partenaire, SSH uniquement"
+    next
+    edit 502
+        set name "RECH_vers_Internet"
+        set srcintf "vlan48"
+        set dstintf "port1" "port2"
+        set srcaddr "NET_RECH"
+        set dstaddr "all"
+        set action accept
+        set schedule "always"
+        set service "SVC_WEB"
+        set utm-status enable
+        set ssl-ssh-profile "certificate-inspection"
+        set webfilter-profile "WF_ETU"
+        set logtraffic all
+        set nat enable
+    next
+    # ---------- CAMPUS 2 (VPN_C2) ----------
+    edit 601
+        set name "C2_vers_MOODLE"
+        set srcintf "VPN_C2" "VPN_C2_B"
+        set dstintf "port4"
+        set srcaddr "NET_C2"
+        set dstaddr "SRV_MOODLE"
+        set action accept
+        set schedule "always"
+        set service "HTTPS"
+        set logtraffic all
+        set nat disable
+    next
+    edit 602
+        set name "C2_vers_SCOL_ENS_MFA"
+        set srcintf "VPN_C2" "VPN_C2_B"
+        set dstintf "vlan10"
+        set srcaddr "NET_C2"
+        set dstaddr "SRV_SCOL"
+        set action accept
+        set schedule "always"
+        set service "HTTPS_8443"
+        set groups "GRP_ENS"
+        set logtraffic all
+        set nat disable
+        set comments "Enseignants du campus 2 -> scolarite (MFA)"
+    next
+    edit 603
+        set name "C2_vers_SIEM_LDAP"
+        set srcintf "VPN_C2" "VPN_C2_B"
+        set dstintf "vlan20"
+        set srcaddr "NET_C2"
+        set dstaddr "SRV_SIEM" "SRV_LDAP"
+        set action accept
+        set schedule "always"
+        set service "SYSLOG_UDP" "LDAPS" "RADIUS"
+        set logtraffic all
+        set nat disable
+        set comments "Journaux et authentification du FortiGate campus 2"
+    next
+    # ---------- DMZ / SERVEURS ----------
+    edit 701
+        set name "DMZ_vers_LDAP"
+        set srcintf "port4"
+        set dstintf "vlan20"
+        set srcaddr "SRV_MOODLE" "SRV_MAIL"
+        set dstaddr "SRV_LDAP"
+        set action accept
+        set schedule "always"
+        set service "LDAPS"
+        set logtraffic all
+        set nat disable
+        set comments "Moodle et Mail authentifient les comptes nominatifs"
+    next
+    edit 702
+        set name "SERVEURS_vers_SIEM"
+        set srcintf "port4" "vlan10"
+        set dstintf "vlan20"
+        set srcaddr "NET_DMZ" "NET_SERVEURS"
+        set dstaddr "SRV_SIEM"
+        set action accept
+        set schedule "always"
+        set service "SYSLOG_UDP"
+        set logtraffic all
+        set nat disable
+    next
+    edit 703
+        set name "SERVEURS_vers_Internet_MAJ"
+        set srcintf "port4" "vlan10" "vlan20"
+        set dstintf "port1" "port2"
+        set srcaddr "NET_DMZ" "NET_SERVEURS" "NET_IT"
+        set dstaddr "all"
+        set action accept
+        set schedule "always"
+        set service "HTTP" "HTTPS" "DNS" "NTP"
+        set logtraffic all
+        set nat enable
+        set comments "Mises a jour des serveurs"
+    next
+    edit 704
+        set name "IT_vers_SERVEURS_ADMIN"
+        set srcintf "vlan20"
+        set dstintf "vlan10" "port4"
+        set srcaddr "PC_ADM_IT"
+        set dstaddr "GRP_SRV_INTERNES"
+        set action accept
+        set schedule "always"
+        set service "SSH" "HTTPS" "HTTPS_8443"
+        set logtraffic all
+        set nat disable
+        set comments "Administration des serveurs depuis le poste IT"
+    next
+    # ---------- PUBLICATION (Internet -> VIP) ----------
+    edit 801
+        set name "Internet_vers_8443_REFUS"
+        set srcintf "port1" "port2"
+        set dstintf "port4" "vlan10"
+        set srcaddr "all"
+        set dstaddr "VIP_MOODLE" "VIP_MAIL" "SRV_SCOL"
+        set action deny
+        set schedule "always"
+        set service "HTTPS_8443"
+        set logtraffic all
+        set comments "8443 (scolarite) jamais joignable depuis Internet"
+    next
+    edit 802
+        set name "Internet_vers_SCOL_REFUS"
+        set srcintf "port1" "port2"
+        set dstintf "vlan10"
+        set srcaddr "all"
+        set dstaddr "SRV_SCOL"
+        set action deny
+        set schedule "always"
+        set service "ALL"
+        set logtraffic all
+        set comments "La scolarite n'est JAMAIS publiee (enseignants distants = VPN)"
+    next
+    edit 803
+        set name "Internet_vers_VIP_MOODLE"
+        set srcintf "port1"
+        set dstintf "port4"
+        set srcaddr "all"
+        set dstaddr "VIP_MOODLE"
+        set action accept
+        set schedule "always"
+        set service "HTTPS"
+        set utm-status enable
+        set ssl-ssh-profile "certificate-inspection"
+        set ips-sensor "IPS_SRV_PUBLIES"
+        set logtraffic all
+        set nat disable
+        set comments "Publication Moodle (IPS)"
+    next
+    edit 804
+        set name "Internet_vers_VIP_MAIL"
+        set srcintf "port1"
+        set dstintf "port4"
+        set srcaddr "all"
+        set dstaddr "VIP_MAIL"
+        set action accept
+        set schedule "always"
+        set service "SVC_MAIL"
+        set utm-status enable
+        set ssl-ssh-profile "certificate-inspection"
+        set ips-sensor "IPS_SRV_PUBLIES"
+        set logtraffic all
+        set nat disable
+        set comments "Publication webmail 443 + IMAPS 993 (IPS)"
+    next
+end
+# Pas de règle all->all. Tout le reste = refus implicite JOURNALISÉ (ci-dessous).
+
+#--------------------------------------------------------------------
+# 13. JOURNALISATION -> SIEM (20.0.0.7)
+#--------------------------------------------------------------------
+config log setting
+    set fwpolicy-implicit-log enable
+    set local-in-deny-unicast enable
+    set local-in-deny-broadcast disable
+    set resolve-ip disable
+end
+config log syslogd setting
+    set status enable
+    set server "20.0.0.7"
+    set mode udp
+    set port 514
+    set facility local7
+    set source-ip 20.0.0.254
+    set format default
+end
+config log syslogd filter
+    set severity information
+    set forward-traffic enable
+    set local-traffic enable
+    set anomaly enable
+end
+config log eventfilter
+    set event enable
+    set system enable
+    set vpn enable
+    set user enable
+    set router enable
+    set ha enable
+end
+config log memory setting
+    set status enable
+end
+
+#--------------------------------------------------------------------
+# 14. COMPTES D'AUTOMATISATION (sauvegarde + exclusion rapide)
+#--------------------------------------------------------------------
+config system api-user
+    edit "api-sauvegarde"
+        set accprofile "super_admin"
+        set vdom "root"
+        config trusthost
+            edit 1
+                set ipv4-trusthost 20.0.0.7 255.255.255.255
+            next
+        end
+        set comments "Sauvegarde planifiee depuis SRV-SIEM (execute api-user generate-key api-sauvegarde)"
+    next
+end
+config system admin
+    edit "auto-exclusion"
+        set accprofile "super_admin"
+        set vdom "root"
+        set trusthost1 20.0.0.5 255.255.255.255
+        set password ChangeMe-Exclusion!
+        # coller la clé publique de SRV-LDAP (/root/.ssh/fg_exclusion.pub)
+        set ssh-public-key1 "ssh-ed25519 AAAA...A_REMPLACER root@srv-ldap"
+    next
+end
+
+#--------------------------------------------------------------------
+# 15. HAUTE DISPONIBILITÉ (actif-passif) — à faire EN DERNIER
+#--------------------------------------------------------------------
+config system ha
+    set group-name "HODAN-HA"
+    set group-id 10
+    set mode a-p
+    set password ChangeMe-HA!
+    set hbdev "port5" 50 "port6" 50
+    set session-pickup enable
+    set session-pickup-connectionless enable
+    set ha-uptime-diff-margin 60
+    set override disable
+    set priority 200
+    set monitor "port1" "port2" "port3" "port4"
+end
+
+
+### 2. COMMANDES DE VÉRIFICATION
+
+# --- Système / interfaces / routage ---
+get system status
+get system interface physical
+show system interface
+get router info routing-table all
+diagnose sys link-monitor status
+get system performance status
+
+# --- Haute disponibilité ---
+get system ha status
+diagnose sys ha checksum cluster
+diagnose sys ha history read
+execute ha manage 1 admin
+execute ha failover set 1
+execute ha failover unset 1
+
+# --- VPN IPsec ---
+get vpn ipsec tunnel summary
+diagnose vpn ike gateway list
+diagnose vpn tunnel list name VPN_CALCUL
+diagnose vpn tunnel up VPN_CALCUL_P2 VPN_CALCUL
+diagnose vpn ike log-filter dst-addr4 193.0.0.90
+diagnose debug application ike -1
+diagnose debug enable
+diagnose debug disable
+
+# --- Annuaire / portail captif / MFA ---
+diagnose test authserver ldap SRV-LDAP etu1 Etu1-Hodan!
+diagnose test authserver radius SRV-RADIUS-MFA pap prof1 Prof1-Hodan!123456
+diagnose firewall auth list
+diagnose firewall auth filter user etu1
+diagnose firewall auth clear
+diagnose firewall auth filter clear
+
+# --- Règles / mode examen / shaping ---
+show firewall policy
+show firewall policy 402
+show firewall schedule recurring SCH_EXAMEN
+diagnose firewall iprope list 100004
+diagnose firewall shaper traffic-shaper list
+diagnose firewall shaper traffic-shaper stats
+
+# --- Journaux (SIEM 20.0.0.7) ---
+show log syslogd setting
+diagnose log test
+execute log filter category 0
+execute log filter field policyid 402
+execute log display
+execute log filter reset
+
+# --- Dépannage d'un flux (ex. PC-ETU1 -> SRV-SCOL) ---
+diagnose sniffer packet any 'host 10.0.0.10 and port 8443' 4 10
+diagnose debug flow filter addr 40.0.0.11
+diagnose debug flow show function-name enable
+diagnose debug flow trace start 20
+diagnose debug enable
+diagnose debug disable
+diagnose debug reset
+
+# --- Sauvegarde manuelle ---
+execute backup config tftp FG-CAMPUS.conf 20.0.0.7

@@ -1,0 +1,67 @@
+======================================================================
+SW-SALLES, SW-C2, SW-DMZ, SW-WAN1/2, SW-CALC — switchs intégrés GNS3
+======================================================================
+
+### 1. CONFIGURATION
+
+Commutateurs "Ethernet switch" intégrés GNS3 (Clic droit > Configure)
+
+SW-SALLES (campus 1)
+ Port | Type   | VLAN | Raccordé à
+ 0    | dot1q  | 1    | SW-CŒUR Gi0/2 (trunk)
+ 1    | access | 45   | PC-SALLE  (45.0.0.10)
+ 2    | access | 45   | PC-SALLE2 (optionnel, DHCP)
+
+SW-C2 (campus 2)
+ 0    | dot1q  | 1    | FG-CAMPUS2 port2
+ 1    | access | 50   | PC-C2       (10.0.50.10)
+ 2    | access | 51   | PC-C2-SALLE (10.0.51.10)
+
+SW-DMZ (tous en access VLAN 1)
+ 0 FG-CAMPUS-A port4 · 1 FG-CAMPUS-B port4 · 2 SRV-MOODLE · 3 SRV-MAIL
+
+SW-WAN1 (access VLAN 1)
+ 0 FAI-1 Fa0/0 · 1 FG-CAMPUS-A port1 · 2 FG-CAMPUS-B port1
+
+SW-WAN2 (access VLAN 1)
+ 0 FAI-2 Fa0/0 · 1 FG-CAMPUS-A port2 · 2 FG-CAMPUS-B port2
+
+SW-CALC (access VLAN 1)
+ 0 FG-CALCUL port2 · 1 NŒUD-CALCUL (10.0.60.10) · 2 NŒUD-2 (10.0.60.11)
+
+Liens directs (sans switch)
+ FAI-1 Fa0/1  <-> FG-CALCUL port1
+ FAI-1 Fa1/0  <-> FAI-2 Fa1/0
+ FAI-1 Fa2/0  <-> PC-EXT
+ FAI-2 Fa0/1  <-> FG-CAMPUS2 port1
+ FG-CAMPUS-A port5 <-> FG-CAMPUS-B port5  (heartbeat HA)
+ FG-CAMPUS-A port6 <-> FG-CAMPUS-B port6  (heartbeat HA)
+
+SW-CŒUR — variante "Ethernet switch" intégré GNS3 (si pas d'IOSvL2)
+Clic droit > Configure. ATTENTION : le switch intégré ne sait PAS isoler les
+ports ; l'isolation reste alors assurée par la règle FortiGate 101 uniquement
+si les PC-ETU sont configurés en /32 (voir VPCS.txt). Préférer IOSvL2.
+
+Port | Type  | VLAN | Raccordé à
+-----+-------+------+------------------------------
+ 0   | dot1q |  1   | FG-CAMPUS-A port3
+ 1   | dot1q |  1   | FG-CAMPUS-B port3
+ 2   | dot1q |  1   | SW-SALLES port0
+ 3   | access|  10  | SRV-SCOL
+ 4   | access|  10  | SRV-EXAM
+ 5   | access|  20  | SRV-LDAP
+ 6   | access|  20  | SRV-CA
+ 7   | access|  20  | SRV-SIEM
+ 8   | access|  20  | PC-ADM-IT
+ 9   | access|  30  | PC-ENS
+10   | access|  35  | PC-ADM
+11   | access|  40  | PC-ETU1
+12   | access|  40  | PC-ETU2
+13   | access|  40  | PC-ETU3
+14   | access|  48  | PC-RECH
+
+
+### 2. COMMANDES DE VÉRIFICATION
+
+Pas de CLI : vérifier par des ping de bout en bout (VPCS) et
+clic droit sur le lien > Start capture (Wireshark).

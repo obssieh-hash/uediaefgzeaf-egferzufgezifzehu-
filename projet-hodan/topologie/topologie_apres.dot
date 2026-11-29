@@ -7,16 +7,16 @@ graph G {
   subgraph cluster_inet {
     label="INTERNET SIMULÉ"; style="rounded,dashed"; color="#999999"; fontsize=12;
     PCEXT [label="PC-EXT / « Internet »\n8.8.8.8/24  gw 8.8.8.1\n(HTTP/HTTPS/DNS + client externe)", fillcolor="#eeeeee"];
-    FAI1 [label="FAI-1 (Cisco c7200)\nFa0/0 193.0.0.62/26\nFa0/1 193.0.0.94/29\nFa1/0 100.64.0.1/30\nFa1/1 8.8.8.1/24", fillcolor="#f5d48a", shape=box];
-    FAI2 [label="FAI-2 (Cisco c7200)\nFa0/0 172.0.0.30/27\nFa0/1 172.0.0.46/28\nFa1/0 100.64.0.2/30", fillcolor="#f5d48a"];
+    FAI1 [label="FAI-1 (Cisco 3745)\nFa0/0 193.0.0.62/26\nFa0/1 193.0.0.94/29\nFa1/0 100.64.0.1/30\nFa2/0 8.8.8.1/24", fillcolor="#f5d48a", shape=box];
+    FAI2 [label="FAI-2 (Cisco 3745)\nFa0/0 172.0.0.30/27\nFa0/1 172.0.0.46/28\nFa1/0 100.64.0.2/30", fillcolor="#f5d48a"];
     SWW1 [label="SW-WAN1\n193.0.0.0/26", shape=box, fillcolor="#dddddd", style="filled"];
     SWW2 [label="SW-WAN2\n172.0.0.0/27", shape=box, fillcolor="#dddddd", style="filled"];
   }
 
   subgraph cluster_c1 {
     label="CAMPUS PRINCIPAL (Djibouti)"; style="rounded"; color="#1f6f8b"; fontsize=13;
-    FGA [label="FG-CAMPUS-A (FortiGate-VM)\nHA PRIMAIRE prio 200\nport1 193.0.0.1/26 (WAN1)\nport2 172.0.0.1/27 (WAN2)\nport3 trunk VLAN 10..48\nport4 60.0.0.254/24 (DMZ)\nVIP 193.0.0.2 Moodle / .3 Mail", fillcolor="#e05a47", fontcolor="white"];
-    FGB [label="FG-CAMPUS-B (FortiGate-VM)\nHA SECONDAIRE prio 100\n(config synchronisée)", fillcolor="#e88a7c", fontcolor="white"];
+    FGA [label="FG-CAMPUS-A (FortiGate F200)\nHA PRIMAIRE prio 200\nport1 193.0.0.1/26 (WAN1)\nport2 172.0.0.1/27 (WAN2)\nport3 trunk VLAN 10..48\nport4 60.0.0.254/24 (DMZ)\nVIP 193.0.0.2 Moodle / .3 Mail", fillcolor="#e05a47", fontcolor="white"];
+    FGB [label="FG-CAMPUS-B (FortiGate F200)\nHA SECONDAIRE prio 100\n(config synchronisée)", fillcolor="#e88a7c", fontcolor="white"];
     SWDMZ [label="SW-DMZ\n60.0.0.0/24", fillcolor="#dddddd", style="filled"];
     MOODLE [label="SRV-MOODLE\n60.0.0.10 (443)", fillcolor="#fbe3c4"];
     MAIL [label="SRV-MAIL\n60.0.0.11 (443/993)", fillcolor="#fbe3c4"];
@@ -34,7 +34,7 @@ graph G {
 
   subgraph cluster_c2 {
     label="CAMPUS 2"; style="rounded"; color="#38761d"; fontsize=13;
-    FGC2 [label="FG-CAMPUS2 (FortiGate-VM)\nport1 172.0.0.40/28 gw .46\nport2 trunk 50,51", fillcolor="#e05a47", fontcolor="white"];
+    FGC2 [label="FG-CAMPUS2 (FortiGate F200)\nport1 172.0.0.40/28 gw .46\nport2 trunk 50,51", fillcolor="#e05a47", fontcolor="white"];
     SWC2 [label="SW-C2", fillcolor="#9fc5e8"];
     C2A [label="VLAN 50 10.0.50.0/24 gw .254\nPC-C2 10.0.50.10", fillcolor="#cfe2f3"];
     C2B [label="VLAN 51 SALLE EXAMEN C2\n10.0.51.0/24 gw .254\nPC-C2-SALLE 10.0.51.10", fillcolor="#f4cccc"];
@@ -42,7 +42,7 @@ graph G {
 
   subgraph cluster_calc {
     label="CENTRE DE CALCUL PARTENAIRE"; style="rounded"; color="#674ea7"; fontsize=13;
-    FGCALC [label="FG-CALCUL (FortiGate-VM)\nport1 193.0.0.90/29 gw .94\nport2 10.0.60.254/24", fillcolor="#e05a47", fontcolor="white"];
+    FGCALC [label="FG-CALCUL (FortiGate F200)\nport1 193.0.0.90/29 gw .94\nport2 10.0.60.254/24", fillcolor="#e05a47", fontcolor="white"];
     SWCALC [label="SW-CALC", fillcolor="#dddddd"];
     NCALC [label="NŒUD-CALCUL 10.0.60.10 (SSH 22)\nNŒUD-2 10.0.60.11 (test refus)", fillcolor="#d9d2e9"];
   }

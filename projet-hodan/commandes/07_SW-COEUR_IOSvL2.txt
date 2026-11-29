@@ -1,0 +1,127 @@
+======================================================================
+SW-CŒUR — Commutateur cœur (IOSvL2)
+======================================================================
+
+### 1. CONFIGURATION
+
+! ============================================================
+! SW-CŒUR — Cisco IOSvL2 (recommandé : supporte "switchport protected"
+! = isolation client sur le VLAN étudiants). Ports Gi0/0..Gi3/3.
+! ============================================================
+enable
+configure terminal
+hostname SW-COEUR
+no ip domain-lookup
+vtp mode transparent
+spanning-tree mode rapid-pvst
+!
+vlan 10
+ name SERVEURS
+vlan 20
+ name IT
+vlan 30
+ name ENSEIGNANTS
+vlan 35
+ name ADMINISTRATIF
+vlan 40
+ name ETUDIANTS
+vlan 45
+ name SALLES-EXAMEN
+vlan 48
+ name RECHERCHE
+vlan 999
+ name PARKING
+!
+interface range GigabitEthernet0/0 - 1
+ description Trunk vers FG-CAMPUS-A port3 / FG-CAMPUS-B port3
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,20,30,35,40,45,48
+ switchport nonegotiate
+!
+interface GigabitEthernet0/2
+ description Trunk vers SW-SALLES
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 45
+ switchport nonegotiate
+!
+interface GigabitEthernet0/3
+ description SRV-SCOL 10.0.0.10
+ switchport mode access
+ switchport access vlan 10
+ spanning-tree portfast edge
+interface GigabitEthernet1/0
+ description SRV-EXAM 10.0.0.20
+ switchport mode access
+ switchport access vlan 10
+ spanning-tree portfast edge
+interface GigabitEthernet1/1
+ description SRV-LDAP 20.0.0.5
+ switchport mode access
+ switchport access vlan 20
+ spanning-tree portfast edge
+interface GigabitEthernet1/2
+ description SRV-CA 20.0.0.6
+ switchport mode access
+ switchport access vlan 20
+ spanning-tree portfast edge
+interface GigabitEthernet1/3
+ description SRV-SIEM 20.0.0.7
+ switchport mode access
+ switchport access vlan 20
+ spanning-tree portfast edge
+interface GigabitEthernet2/0
+ description PC-ADM-IT 20.0.0.10
+ switchport mode access
+ switchport access vlan 20
+ spanning-tree portfast edge
+interface GigabitEthernet2/1
+ description PC-ENS
+ switchport mode access
+ switchport access vlan 30
+ spanning-tree portfast edge
+interface GigabitEthernet2/2
+ description PC-ADM
+ switchport mode access
+ switchport access vlan 35
+ spanning-tree portfast edge
+!
+! ---- VLAN 40 ETUDIANTS : ports protégés = isolation client ----
+interface range GigabitEthernet2/3 , GigabitEthernet3/0 - 1
+ description PC-ETU (BYOD simule)
+ switchport mode access
+ switchport access vlan 40
+ switchport protected
+ spanning-tree portfast edge
+ spanning-tree bpduguard enable
+!
+interface GigabitEthernet3/2
+ description PC-RECH 48.0.0.10
+ switchport mode access
+ switchport access vlan 48
+ spanning-tree portfast edge
+!
+interface GigabitEthernet3/3
+ description Non utilise
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+!
+end
+write memory
+!
+! Vérification : show vlan brief / show interfaces trunk /
+!                show interfaces Gi2/3 switchport | include Protected
+
+
+### 2. COMMANDES DE VÉRIFICATION
+
+show vlan brief
+show interfaces trunk
+show interfaces status
+show interfaces GigabitEthernet2/3 switchport
+show spanning-tree summary
+show running-config

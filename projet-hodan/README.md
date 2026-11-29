@@ -21,7 +21,7 @@ Résultat du labo de validation : **79 tests, 79 PASS** → [`preuves/resultats_
 | Centre de calcul ↔ FAI-1 | 193.0.0.88/29 | FAI-1 Fa0/1 **.94** · FG-CALCUL port1 **.90** |
 | Campus 2 ↔ FAI-2 | 172.0.0.32/28 | FAI-2 Fa0/1 **.46** · FG-CAMPUS2 port1 **.40** |
 | Backbone FAI-1 ↔ FAI-2 | 100.64.0.0/30 | FAI-1 .1 · FAI-2 .2 |
-| « Internet » / PC-EXT | 8.8.8.0/24 | FAI-1 Fa1/1 .1 · PC-EXT **8.8.8.8** (web + DNS + client externe) |
+| « Internet » / PC-EXT | 8.8.8.0/24 | FAI-1 Fa2/0 .1 · PC-EXT **8.8.8.8** (web + DNS + client externe) |
 
 > Les /24 imposés (193.0.0.0/24, 172.0.0.0/24) sont découpés : en /25 les adresses 193.0.0.90 et
 > 172.0.0.40 tombaient dans le réseau WAN du campus et le FortiGate les croyait directement
@@ -59,7 +59,7 @@ Résultat du labo de validation : **79 tests, 79 PASS** → [`preuves/resultats_
 
 | Équipement | Fichier |
 |---|---|
-| FAI-1, FAI-2 (Cisco c7200) | `configs/FAI-1.txt`, `configs/FAI-2.txt` |
+| FAI-1, FAI-2 (Cisco 3745) | `configs/FAI-1.txt`, `configs/FAI-2.txt` |
 | FG-CAMPUS-A (primaire HA) | `configs/FG-CAMPUS-A.conf` — **config complète** : VLAN, DHCP, objets, VIP, double WAN, LDAP/RADIUS, portail captif, planifications examen, filtrage web/DNS/applicatif, IPS, shaping, IPsec, 30 règles, syslog, HA |
 | FG-CAMPUS-B (secondaire HA) | `configs/FG-CAMPUS-B.conf` (nom + HA, le reste est synchronisé) |
 | FG-CAMPUS2 | `configs/FG-CAMPUS2.conf` |

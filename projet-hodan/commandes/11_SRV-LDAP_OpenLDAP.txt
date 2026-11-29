@@ -1,0 +1,208 @@
+======================================================================
+SRV-LDAP (20.0.0.5) — Annuaire OpenLDAP
+======================================================================
+
+### 1. CONFIGURATION
+
+########## install_ldap.sh
+#!/bin/bash
+# SRV-LDAP (Debian 12) — installation OpenLDAP + LDAPS
+set -e
+export DEBIAN_FRONTEND=noninteractive
+echo "slapd slapd/domain string hodan.edu" | debconf-set-selections
+echo "slapd shared/organization string Universite Hodan" | debconf-set-selections
+echo "slapd slapd/password1 password ChangeMe-LdapAdmin!" | debconf-set-selections
+echo "slapd slapd/password2 password ChangeMe-LdapAdmin!" | debconf-set-selections
+apt-get install -y slapd ldap-utils
+ldapmodify -Y EXTERNAL -H ldapi:/// -f 01_memberof.ldif
+ldapadd    -Y EXTERNAL -H ldapi:/// -f 02_schema_hodan.ldif
+ldapadd -x -D cn=admin,dc=hodan,dc=edu -w 'ChangeMe-LdapAdmin!' -f 04_annuaire.ldif
+ldapmodify -Y EXTERNAL -H ldapi:/// -f 03_acl.ldif
+# LDAPS : certificats émis par SRV-CA (pki_hodan.sh) copiés dans /etc/ldap/tls
+install -d -o openldap /etc/ldap/tls
+cp ca-hodan.crt SRV-LDAP.crt SRV-LDAP.key /etc/ldap/tls/ && chown openldap /etc/ldap/tls/*
+cat > /tmp/tls.ldif <<L
+dn: cn=config
+changetype: modify
+replace: olcTLSCACertificateFile
+olcTLSCACertificateFile: /etc/ldap/tls/ca-hodan.crt
+-
+replace: olcTLSCertificateFile
+olcTLSCertificateFile: /etc/ldap/tls/SRV-LDAP.crt
+-
+replace: olcTLSCertificateKeyFile
+olcTLSCertificateKeyFile: /etc/ldap/tls/SRV-LDAP.key
+L
+ldapmodify -Y EXTERNAL -H ldapi:/// -f /tmp/tls.ldif
+sed -i 's|^SLAPD_SERVICES=.*|SLAPD_SERVICES="ldap:/// ldaps:/// ldapi:///"|' /etc/default/slapd
+systemctl restart slapd
+# Journaliser toute connexion vers le SIEM
+echo 'local4.* @20.0.0.7:514' > /etc/rsyslog.d/90-siem.conf; systemctl restart rsyslog
+
+########## 01_memberof.ldif
+# Active l'overlay memberOf (le FortiGate et FreeRADIUS lisent memberOf)
+# ldapadd -Y EXTERNAL -H ldapi:/// -f 01_memberof.ldif
+dn: cn=module{0},cn=config
+changetype: modify
+add: olcModuleLoad
+olcModuleLoad: memberof
+
+dn: olcOverlay=memberof,olcDatabase={1}mdb,cn=config
+changetype: add
+objectClass: olcOverlayConfig
+objectClass: olcMemberOf
+olcOverlay: memberof
+olcMemberOfRefInt: TRUE
+olcMemberOfGroupOC: groupOfNames
+olcMemberOfMemberAD: member
+olcMemberOfMemberOfAD: memberOf
+
+########## 02_schema_hodan.ldif
+# Schéma Hodan : secret TOTP (MFA) stocké dans l'annuaire
+# ldapadd -Y EXTERNAL -H ldapi:/// -f 02_schema_hodan.ldif
+dn: cn=hodan,cn=schema,cn=config
+objectClass: olcSchemaConfig
+cn: hodan
+olcAttributeTypes: ( 1.3.6.1.4.1.64999.1.1 NAME 'hodanTotpSecret' DESC 'Secret TOTP base32 (MFA)' EQUALITY caseExactMatch SYNTAX 1.3.6.1.4.1.1466.115.121.1.15 SINGLE-VALUE )
+olcObjectClasses: ( 1.3.6.1.4.1.64999.2.1 NAME 'hodanMfaUser' DESC 'Utilisateur avec MFA' SUP top AUXILIARY MAY hodanTotpSecret )
+
+########## 03_acl.ldif
+# ACL : mots de passe et secrets TOTP jamais lisibles par les comptes ordinaires
+# ldapmodify -Y EXTERNAL -H ldapi:/// -f 03_acl.ldif
+dn: olcDatabase={1}mdb,cn=config
+changetype: modify
+replace: olcAccess
+olcAccess: {0}to attrs=userPassword by self write by anonymous auth by * none
+olcAccess: {1}to attrs=hodanTotpSecret by dn.exact="cn=radius,ou=services,dc=hodan,dc=edu" read by * none
+olcAccess: {2}to * by dn.exact="cn=fortigate,ou=services,dc=hodan,dc=edu" read by dn.exact="cn=radius,ou=services,dc=hodan,dc=edu" read by dn.exact="cn=moodle,ou=services,dc=hodan,dc=edu" read by self read by * none
+
+########## 04_annuaire.ldif
+# Arborescence + comptes de démonstration (mots de passe dans README_comptes.txt)
+# ldapadd -x -D cn=admin,dc=hodan,dc=edu -W -f 04_annuaire.ldif
+dn: ou=personnes,dc=hodan,dc=edu
+objectClass: organizationalUnit
+ou: personnes
+
+dn: ou=groupes,dc=hodan,dc=edu
+objectClass: organizationalUnit
+ou: groupes
+
+dn: ou=services,dc=hodan,dc=edu
+objectClass: organizationalUnit
+ou: services
+
+dn: cn=fortigate,ou=services,dc=hodan,dc=edu
+objectClass: organizationalRole
+objectClass: simpleSecurityObject
+cn: fortigate
+userPassword: {SSHA}3OFDrFGfCiZ/AuopA89Ukb+rm7IcXSft
+
+dn: cn=radius,ou=services,dc=hodan,dc=edu
+objectClass: organizationalRole
+objectClass: simpleSecurityObject
+cn: radius
+userPassword: {SSHA}6nT3oi/k/r66wCT+EkElFZKg2OWGEl3K
+
+dn: cn=moodle,ou=services,dc=hodan,dc=edu
+objectClass: organizationalRole
+objectClass: simpleSecurityObject
+cn: moodle
+userPassword: {SSHA}lDmzA5rG2pcGQBT67W37u6Z4O+w3zJSg
+
+dn: uid=etu1,ou=personnes,dc=hodan,dc=edu
+objectClass: inetOrgPerson
+uid: etu1
+cn: Etudiant Un
+sn: Un
+mail: etu1@hodan.edu
+userPassword: {SSHA}dAOE7IZlM22eEq3KCQqv/1tnmtY03k4r
+
+dn: uid=etu2,ou=personnes,dc=hodan,dc=edu
+objectClass: inetOrgPerson
+uid: etu2
+cn: Etudiant Deux
+sn: Deux
+mail: etu2@hodan.edu
+userPassword: {SSHA}OSNZbXc+vyq4mx/kcsd5L+YwVQZwfYPd
+
+dn: uid=etu3,ou=personnes,dc=hodan,dc=edu
+objectClass: inetOrgPerson
+uid: etu3
+cn: Etudiant Trois
+sn: Trois
+mail: etu3@hodan.edu
+userPassword: {SSHA}Ul70QVIInBUKCRL2HQ94N0DPrA32rvtt
+
+dn: uid=prof1,ou=personnes,dc=hodan,dc=edu
+objectClass: inetOrgPerson
+objectClass: hodanMfaUser
+uid: prof1
+cn: Professeur Un
+sn: Un
+mail: prof1@hodan.edu
+userPassword: {SSHA}srQtlCGIJms8Q0oFojB0jY+d401xAxSq
+hodanTotpSecret: 7PIWHGGAN5DWD6UR
+
+dn: uid=adm1,ou=personnes,dc=hodan,dc=edu
+objectClass: inetOrgPerson
+uid: adm1
+cn: Administratif Un
+sn: Un
+mail: adm1@hodan.edu
+userPassword: {SSHA}6X74XYKXN8tir0uhTs/+PNglDcTq94o3
+
+dn: uid=itadmin,ou=personnes,dc=hodan,dc=edu
+objectClass: inetOrgPerson
+objectClass: hodanMfaUser
+uid: itadmin
+cn: Admin IT
+sn: IT
+mail: itadmin@hodan.edu
+userPassword: {SSHA}1cJrmOTxUOX6e90jjJQtgdlm12mdW6o3
+hodanTotpSecret: MSPLRA6FOAQMLR3Y
+
+dn: cn=GRP_ETU,ou=groupes,dc=hodan,dc=edu
+objectClass: groupOfNames
+cn: GRP_ETU
+member: uid=etu1,ou=personnes,dc=hodan,dc=edu
+member: uid=etu2,ou=personnes,dc=hodan,dc=edu
+member: uid=etu3,ou=personnes,dc=hodan,dc=edu
+
+dn: cn=GRP_ENS,ou=groupes,dc=hodan,dc=edu
+objectClass: groupOfNames
+cn: GRP_ENS
+member: uid=prof1,ou=personnes,dc=hodan,dc=edu
+
+dn: cn=GRP_ADM,ou=groupes,dc=hodan,dc=edu
+objectClass: groupOfNames
+cn: GRP_ADM
+member: uid=adm1,ou=personnes,dc=hodan,dc=edu
+
+dn: cn=GRP_ADMIN_FW,ou=groupes,dc=hodan,dc=edu
+objectClass: groupOfNames
+cn: GRP_ADMIN_FW
+member: uid=itadmin,ou=personnes,dc=hodan,dc=edu
+
+dn: cn=GRP_EXCLUS,ou=groupes,dc=hodan,dc=edu
+objectClass: groupOfNames
+cn: GRP_EXCLUS
+member: cn=fortigate,ou=services,dc=hodan,dc=edu
+
+########## README_comptes.txt
+Comptes de démonstration (À CHANGER hors maquette)
+etu1/etu2/etu3 : Etu1-Hodan! / Etu2-Hodan! / Etu3-Hodan!      (GRP_ETU)
+prof1          : Prof1-Hodan!   + TOTP secret 7PIWHGGAN5DWD6UR          (GRP_ENS, MFA)
+adm1           : Adm1-Hodan!                                   (GRP_ADM)
+itadmin        : ItAdmin-Hodan! + TOTP secret MSPLRA6FOAQMLR3Y          (GRP_ADMIN_FW, MFA)
+Comptes de service : cn=fortigate (ChangeMe-LdapBind!), cn=radius (ChangeMe-RadiusBind!), cn=moodle
+MFA : saisir dans le champ mot de passe  <motdepasse><code à 6 chiffres>
+      ex. Prof1-Hodan!482913  (code lu dans FreeOTP / Google Authenticator,
+      secret à enrôler :  qrencode -t ansiutf8 "otpauth://totp/Hodan:prof1?secret=7PIWHGGAN5DWD6UR&issuer=Hodan")
+
+
+### 2. COMMANDES DE VÉRIFICATION
+
+systemctl status slapd
+ldapsearch -x -H ldaps://20.0.0.5 -D cn=fortigate,ou=services,dc=hodan,dc=edu -W -b dc=hodan,dc=edu uid=prof1 memberOf
+ldapsearch -LLL -Y EXTERNAL -H ldapi:/// -b cn=config olcOverlay
+ldapwhoami -x -H ldaps://20.0.0.5 -D uid=etu1,ou=personnes,dc=hodan,dc=edu -W

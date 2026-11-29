@@ -26,7 +26,7 @@ SW-CALC (access VLAN 1)
 Liens directs (sans switch)
  FAI-1 Fa0/1  <-> FG-CALCUL port1
  FAI-1 Fa1/0  <-> FAI-2 Fa1/0
- FAI-1 Fa1/1  <-> PC-EXT
+ FAI-1 Fa2/0  <-> PC-EXT
  FAI-2 Fa0/1  <-> FG-CAMPUS2 port1
  FG-CAMPUS-A port5 <-> FG-CAMPUS-B port5  (heartbeat HA)
  FG-CAMPUS-A port6 <-> FG-CAMPUS-B port6  (heartbeat HA)

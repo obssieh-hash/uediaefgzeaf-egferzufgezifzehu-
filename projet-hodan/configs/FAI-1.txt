@@ -1,6 +1,7 @@
 ! ============================================================
-! FAI-1 — Cisco c7200 (Dynamips) — Fournisseur d'accès n°1
-! Slot0 C7200-IO-2FE (Fa0/0, Fa0/1) · Slot1 PA-2FE-TX (Fa1/0, Fa1/1)
+! FAI-1 — Cisco 3745 (Dynamips) — Fournisseur d'accès n°1
+! Ports intégrés Fa0/0, Fa0/1 · Slot1 = NM-1FE-TX (Fa1/0) · Slot2 = NM-1FE-TX (Fa2/0)
+! GNS3 : Dynamips c3745, image c3745-adventerprisek9-mz, 256 Mo RAM
 ! ============================================================
 enable
 configure terminal
@@ -22,7 +23,7 @@ interface FastEthernet1/0
  ip address 100.64.0.1 255.255.255.252
  no shutdown
 !
-interface FastEthernet1/1
+interface FastEthernet2/0
  description "Internet" + PC-EXT
  ip address 8.8.8.1 255.255.255.0
  no shutdown

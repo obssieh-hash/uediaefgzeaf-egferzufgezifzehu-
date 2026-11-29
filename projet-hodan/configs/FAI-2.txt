@@ -1,5 +1,7 @@
 ! ============================================================
-! FAI-2 — Cisco c7200 (Dynamips) — Fournisseur d'accès n°2
+! FAI-2 — Cisco 3745 (Dynamips) — Fournisseur d'accès n°2
+! Ports intégrés Fa0/0, Fa0/1 · Slot1 = NM-1FE-TX (Fa1/0)
+! GNS3 : Dynamips c3745, image c3745-adventerprisek9-mz, 256 Mo RAM
 ! ============================================================
 enable
 configure terminal

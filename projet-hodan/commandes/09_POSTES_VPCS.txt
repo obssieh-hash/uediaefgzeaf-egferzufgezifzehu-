@@ -1,0 +1,41 @@
+======================================================================
+Postes VPCS / VM
+======================================================================
+
+### 1. CONFIGURATION
+
+# Commandes à taper dans la console de chaque VPCS (puis "save")
+# ---------------------------------------------------------------
+PC-ADM-IT   : ip 20.0.0.10/24 20.0.0.254
+              ip dns 8.8.8.8
+PC-ENS      : ip 30.0.0.10/24 30.0.0.254        (ou : ip dhcp)
+PC-ADM      : ip 35.0.0.10/24 35.0.0.254        (ou : ip dhcp)
+PC-ETU1     : ip dhcp                           (labo : ip 40.0.0.11/22 40.0.3.254)
+PC-ETU2     : ip dhcp                           (labo : ip 40.0.0.12/22 40.0.3.254)
+PC-ETU3     : ip dhcp                           (labo : ip 40.0.0.13/22 40.0.3.254)
+PC-SALLE    : ip 45.0.0.10/24 45.0.0.254
+PC-RECH     : ip 48.0.0.10/24 48.0.0.254
+PC-C2       : ip 10.0.50.10/24 10.0.50.254
+PC-C2-SALLE : ip 10.0.51.10/24 10.0.51.254
+NOEUD-CALCUL: ip 10.0.60.10/24 10.0.60.254
+NOEUD-2     : ip 10.0.60.11/24 10.0.60.254
+PC-EXT      : ip 8.8.8.8/24 8.8.8.1
+Puis sur chaque VPCS : save
+
+# Vérification depuis un VPCS
+show ip
+ping <passerelle>
+trace 8.8.8.8
+
+# Tests depuis les postes Linux (VM) — résultat attendu
+PC-ETU1  : curl -k https://60.0.0.10/            -> refusé avant portail, OK après
+PC-ETU1  : nc -zv 10.0.0.10 8443                 -> refusé (règle 102)
+PC-ETU1  : nc -zv 40.0.0.12 22                   -> refusé (isolation, règle 101)
+PC-ETU1  : dig casino.test                       -> 40.0.3.254 (blocage DNS)
+PC-ENS   : https://30.0.0.254:1000 (mot de passe + code TOTP) puis curl -k https://10.0.0.10:8443/ -> OK
+PC-SALLE : curl http://8.8.8.8/                  -> OK hors examen, refusé en examen (402)
+PC-SALLE : curl -k https://10.0.0.20/            -> OK dans les deux modes
+PC-RECH  : ssh user@10.0.60.10                   -> OK (VPN_CALCUL)
+PC-RECH  : nc -zv 10.0.60.11 22                  -> refusé
+PC-EXT   : curl -k https://193.0.0.2/            -> Moodle OK
+PC-EXT   : nc -zv 193.0.0.2 8443                 -> refusé et journalisé (801)
