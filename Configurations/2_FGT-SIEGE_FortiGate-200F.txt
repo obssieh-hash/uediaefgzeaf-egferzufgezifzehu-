@@ -1,7 +1,7 @@
 # =====================================================================
-# FGT-SIEGE — Fortinet FortiGate 100F — Site 1 (Siège)
-# Configuration à coller dans la console CLI du FortiGate, dans l'ordre.
-# Remplacer d'abord toutes les valeurs entre < > (voir LISEZ-MOI.txt).
+# FGT-SIEGE — FortiGate 200F (FortiGate VM dans GNS3) — Site 1 (Siège)
+# A coller dans la console CLI du FortiGate, dans l'ordre.
+# Remplacer d'abord les valeurs entre < > (voir LISEZ-MOI.txt).
 # Les lignes qui commencent par # sont des titres : ne pas les coller.
 # =====================================================================
 
@@ -27,46 +27,46 @@ end
 
 # ===== 2. Interfaces et VLAN =====
 config system interface
-    edit "wan1"
+    edit "port1"
         set alias "WAN"
         set mode static
-        set ip <IP-publique-siege> <masque>
+        set ip 203.0.113.2 255.255.255.252
         set allowaccess ping
         set role wan
     next
-    edit "dmz"
+    edit "port2"
         set alias "DMZ"
         set ip 172.16.0.254 255.255.255.0
         set allowaccess ping
         set role dmz
     next
-    edit "port1"
+    edit "port3"
         set alias "LAN-TRUNK"
         set role lan
     next
     edit "VLAN10-DIR"
-        set interface "port1"
+        set interface "port3"
         set vlanid 10
         set ip 192.168.10.254 255.255.255.0
         set allowaccess ping
         set role lan
     next
     edit "VLAN20-COM"
-        set interface "port1"
+        set interface "port3"
         set vlanid 20
         set ip 192.168.20.254 255.255.255.0
         set allowaccess ping
         set role lan
     next
     edit "VLAN30-IT"
-        set interface "port1"
+        set interface "port3"
         set vlanid 30
         set ip 192.168.30.254 255.255.255.0
         set allowaccess ping https ssh
         set role lan
     next
     edit "VLAN40-SRV"
-        set interface "port1"
+        set interface "port3"
         set vlanid 40
         set ip 192.168.40.254 255.255.255.0
         set allowaccess ping
@@ -225,8 +225,8 @@ end
 # ===== 7. Publication d'Odoo (VIP) et IPS =====
 config firewall vip
     edit "VIP-ODOO-HTTPS"
-        set extip <IP-publique-siege>
-        set extintf "wan1"
+        set extip 203.0.113.2
+        set extintf "port1"
         set portforward enable
         set mappedip "172.16.0.10"
         set extport 443
@@ -252,7 +252,7 @@ end
 # ===== 8. Tunnel VPN IPsec vers le site 2 =====
 config vpn ipsec phase1-interface
     edit "VPN-SITE"
-        set interface "wan1"
+        set interface "port1"
         set ike-version 2
         set peertype any
         set net-device disable
@@ -260,7 +260,7 @@ config vpn ipsec phase1-interface
         set dhgrp 14
         set keylife 86400
         set dpd on-idle
-        set remote-gw <IP-publique-site-distant>
+        set remote-gw 198.51.100.2
         set psksecret <cle-pre-partagee>
     next
 end
@@ -289,8 +289,8 @@ end
 # ===== 9. Routes statiques (après le tunnel) =====
 config router static
     edit 1
-        set gateway <passerelle-operateur-siege>
-        set device "wan1"
+        set gateway 203.0.113.1
+        set device "port1"
         set comment "Route par defaut"
     next
     edit 2
@@ -320,7 +320,7 @@ config firewall policy
     edit 1
         set name "Users-vers-Internet"
         set srcintf "VLAN10-DIR" "VLAN20-COM" "VLAN30-IT"
-        set dstintf "wan1"
+        set dstintf "port1"
         set srcaddr "GRP-USERS-SIEGE"
         set dstaddr "all"
         set action accept
@@ -339,7 +339,7 @@ config firewall policy
     edit 2
         set name "Users-vers-Odoo"
         set srcintf "VLAN10-DIR" "VLAN20-COM" "VLAN30-IT"
-        set dstintf "dmz"
+        set dstintf "port2"
         set srcaddr "GRP-USERS-SIEGE"
         set dstaddr "SRV-ODOO"
         set action accept
@@ -351,8 +351,8 @@ config firewall policy
     next
     edit 3
         set name "Internet-vers-Odoo"
-        set srcintf "wan1"
-        set dstintf "dmz"
+        set srcintf "port1"
+        set dstintf "port2"
         set srcaddr "all"
         set dstaddr "VIP-ODOO-HTTPS"
         set action accept
@@ -364,7 +364,7 @@ config firewall policy
     next
     edit 4
         set name "Odoo-vers-PostgreSQL"
-        set srcintf "dmz"
+        set srcintf "port2"
         set dstintf "VLAN40-SRV"
         set srcaddr "SRV-ODOO"
         set dstaddr "SRV-PGSQL"
@@ -377,8 +377,8 @@ config firewall policy
     next
     edit 5
         set name "Odoo-vers-Internet-MAJ"
-        set srcintf "dmz"
-        set dstintf "wan1"
+        set srcintf "port2"
+        set dstintf "port1"
         set srcaddr "SRV-ODOO"
         set dstaddr "all"
         set action accept
@@ -394,7 +394,7 @@ config firewall policy
     edit 6
         set name "Backup-vers-Odoo-SSH"
         set srcintf "VLAN40-SRV"
-        set dstintf "dmz"
+        set dstintf "port2"
         set srcaddr "SRV-BACKUP"
         set dstaddr "SRV-ODOO"
         set action accept
@@ -419,7 +419,7 @@ config firewall policy
     edit 8
         set name "IT-Administration"
         set srcintf "VLAN30-IT"
-        set dstintf "VLAN40-SRV" "dmz"
+        set dstintf "VLAN40-SRV" "port2"
         set srcaddr "NET-IT"
         set dstaddr "NET-SERVEURS" "NET-DMZ"
         set action accept
@@ -430,7 +430,7 @@ config firewall policy
     edit 9
         set name "Serveurs-vers-Internet-MAJ"
         set srcintf "VLAN40-SRV"
-        set dstintf "wan1"
+        set dstintf "port1"
         set srcaddr "NET-SERVEURS"
         set dstaddr "all"
         set action accept
@@ -445,7 +445,7 @@ config firewall policy
     next
     edit 10
         set name "DMZ-vers-LAN-refus"
-        set srcintf "dmz"
+        set srcintf "port2"
         set dstintf "VLAN10-DIR" "VLAN20-COM" "VLAN30-IT" "VLAN40-SRV"
         set srcaddr "all"
         set dstaddr "all"
@@ -461,7 +461,7 @@ config firewall policy
     edit 20
         set name "Distant-vers-Odoo"
         set srcintf "VPN-SITE"
-        set dstintf "dmz"
+        set dstintf "port2"
         set srcaddr "GRP-DISTANT"
         set dstaddr "SRV-ODOO"
         set action accept
@@ -488,7 +488,7 @@ config firewall policy
     edit 22
         set name "IT-Distant-Administration"
         set srcintf "VPN-SITE"
-        set dstintf "VLAN40-SRV" "dmz"
+        set dstintf "VLAN40-SRV" "port2"
         set srcaddr "NET-DISTANT-IT"
         set dstaddr "NET-SERVEURS" "NET-DMZ"
         set action accept

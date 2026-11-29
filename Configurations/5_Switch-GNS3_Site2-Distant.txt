@@ -1,0 +1,25 @@
+SWITCHS ETHERNET GNS3 - CONFIGURATION DES PORTS
+================================================
+Les switchs Ethernet de GNS3 ne se configurent pas en ligne de commande.
+Clic droit sur le switch > Configurer. Pour chaque port : choisir le
+numéro de port, le VLAN et le type (access ou dot1q), puis "Ajouter".
+Les ports dot1q (trunk 802.1Q) transportent tous les VLAN.
+
+SW-DISTANT
+----------
+Port  Type    VLAN       Raccordé à
+0     dot1q   1 (natif)  FGT-DISTANT port2 (trunk VLAN 110, 120)
+1     access  110        PC-IT-DIST (IT distant)
+2     access  110        Serveur de copie des sauvegardes (192.168.110.20)
+3     access  120        PC-USER1 (utilisateurs)
+4     access  120        PC-USER2 (utilisateurs)
+
+POSTES VPCS DU SITE DISTANT ET POSTE DE TEST INTERNET
+-----------------------------------------------------
+# Postes VPCS du site distant (adresse par DHCP du FortiGate distant)
+dhcp
+show ip
+
+# Poste de test Internet, branché sur R-INTERNET Fa1/0 :
+ip 192.0.2.10 255.255.255.0 192.0.2.1
+save

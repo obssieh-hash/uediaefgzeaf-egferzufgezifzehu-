@@ -1,85 +1,95 @@
-CONFIGURATIONS DU RESEAU INFOSECU - MODE D'EMPLOI
-==================================================
+MAQUETTE GNS3 INFOSECU - MODE D'EMPLOI DES CONFIGURATIONS
+=========================================================
 
-IMPORTANT : ces configurations n'ont PAS été testées sur du vrai matériel
-ni dans un émulateur. Elles ont seulement été relues et vérifiées par un
-script (blocs config/end et edit/next bien fermés, aucun objet utilisé
-sans être défini). Testez-les d'abord en maquette (GNS3 ou EVE-NG avec
-FortiGate VM et Cisco IOSv / Catalyst 9000v) avant le vrai matériel.
+IMPORTANT : ces configurations n'ont PAS été testées dans GNS3 ni sur du
+vrai matériel. Elles ont été relues et vérifiées par un script (blocs
+config/end et edit/next bien fermés, aucun objet utilisé sans être
+défini, bons noms de ports). Si une commande est refusée, notez le
+message d'erreur exact.
 
 
 1. LES FICHIERS
 ---------------
-1_FGT-SIEGE_FortiGate-100F.txt     Pare-feu / routeur du site 1 (siège)
-2_FGT-DISTANT_FortiGate-60F.txt    Pare-feu / routeur du site 2 (distant)
-3_SW-COEUR_C9300-24T.txt           Switch cœur du site 1
-4_SW-SERVEURS_C9200L-24T-4G.txt    Switch serveurs du site 1
-5_SW-ACCES_C9200L-48T-4G.txt       Switch d'accès du site 1
-6_SW-DISTANT_C9200L-24T-4G.txt     Switch du site 2
+1_R-INTERNET_Cisco-3745.txt          Routeur qui simule Internet
+2_FGT-SIEGE_FortiGate-200F.txt       FortiGate VM du site 1 (siège)
+3_FGT-DISTANT_FortiGate-200F.txt     FortiGate VM du site 2 (distant)
+4_Switchs-GNS3_Site1-Siege.txt       Ports des 3 switchs GNS3 du siège + postes VPCS
+5_Switch-GNS3_Site2-Distant.txt      Ports du switch GNS3 distant + postes VPCS
 
 
-2. ORDRE DE MISE EN PLACE
+2. CABLAGE DANS GNS3
+--------------------
+R-INTERNET  Fa0/0   <->  FGT-SIEGE    port1
+R-INTERNET  Fa0/1   <->  FGT-DISTANT  port1
+R-INTERNET  Fa1/0   <->  Poste de test Internet (192.0.2.10)
+FGT-SIEGE   port2   <->  Serveur Odoo (DMZ, 172.16.0.10)
+FGT-SIEGE   port3   <->  SW-COEUR     port 0
+SW-COEUR    port 1  <->  SW-ACCES     port 0
+SW-COEUR    port 2  <->  SW-SERVEURS  port 0
+FGT-DISTANT port2   <->  SW-DISTANT   port 0
+Les postes et serveurs : voir les fichiers 4 et 5.
+
+
+3. ORDRE DE MISE EN PLACE
 -------------------------
-1. Les 4 switchs (fichiers 3 à 6).
-2. Le FortiGate du siège (fichier 1).
-3. Le FortiGate distant (fichier 2).
-4. Les tests (paragraphe 5 ci-dessous).
+1. Routeur R-INTERNET (fichier 1). Ajouter d'abord le module NM-1FE-TX
+   dans le slot 1 du 3745 (clic droit > Configurer > Slots), routeur éteint.
+2. Switchs GNS3 (fichiers 4 et 5), par l'interface de GNS3.
+3. FortiGate du siège (fichier 2), puis FortiGate distant (fichier 3).
+4. Postes VPCS : commande "dhcp" dans chaque console.
+5. Tests (paragraphe 6).
 
 
-3. VALEURS A REMPLACER AVANT DE COLLER
---------------------------------------
-<IP-publique-siege>            adresse publique fournie par l'opérateur au siège
-<IP-publique-site-distant>     adresse publique fournie au site distant
-<masque>                       masque du réseau WAN (ex. 255.255.255.252)
-<passerelle-operateur-siege>   passerelle de l'opérateur au siège
-<passerelle-operateur-distant> passerelle de l'opérateur au site distant
-<cle-pre-partagee>             clé du VPN : la MEME sur les deux FortiGate,
-                               au moins 32 caractères aléatoires
-<mot-de-passe-fort>            mot de passe du compte admin-it des FortiGate
-<mot-de-passe-enable>          mot de passe "enable" des switchs
-<mot-de-passe-admin>           mot de passe du compte admin des switchs
+4. VALEURS A REMPLACER
+----------------------
+<cle-pre-partagee>     clé du VPN : la MEME sur les deux FortiGate
+<mot-de-passe-fort>    mot de passe du compte admin-it des FortiGate
+<mot-de-passe-enable>  mot de passe "enable" du routeur
+<mot-de-passe-vty>     mot de passe des accès telnet du routeur
+Les adresses publiques sont déjà remplies avec les valeurs de la maquette :
+203.0.113.0/30 (siège), 198.51.100.0/30 (site distant), 192.0.2.0/24 (test).
 
 
-4. ETAPES A FAIRE A LA MAIN
----------------------------
-FortiGate 60F (site distant), AVANT de coller le fichier 2 :
-  Les ports internal1 à internal5 forment un switch interne nommé "internal".
-  Dans l'interface web : Réseau > Interfaces > internal > retirer internal1
-  des membres. Sinon, la création des VLAN sur internal1 sera refusée.
-
-Les deux FortiGate, APRES avoir collé le fichier :
-  Se déconnecter, se reconnecter avec le compte admin-it, puis taper :
+5. POINTS IMPORTANTS POUR LE FORTIGATE VM
+-----------------------------------------
+- LICENCE : avec la licence d'évaluation permanente (FortiOS 7.2 et plus),
+  Fortinet limite la VM à 1 processeur, 2 Go de mémoire et au chiffrement
+  faible uniquement ; la documentation 7.2 indique aussi une limite de
+  3 interfaces, 3 politiques et 3 routes. La configuration complète
+  (8 interfaces au siège, 15 politiques, VPN AES-256) a besoin d'une licence
+  complète ou d'une version d'évaluation sans ces limites.
+- PREMIERE CONNEXION : sur la console GNS3, se connecter avec "admin"
+  (mot de passe vide), puis en choisir un. Coller ensuite le fichier.
+- COMPTE ADMIN : après avoir collé le fichier, se reconnecter avec
+  admin-it, puis taper :
       config system admin
           delete "admin"
       end
-
-Les switchs :
-  - La commande "crypto key generate rsa ..." peut demander de remplacer
-    une clé existante : répondre "yes".
-  - "copy running-config startup-config" demande le nom du fichier :
-    appuyer sur Entrée.
-
-Sauvegarde de la configuration des FortiGate (optionnel) :
-      execute backup config tftp FGT-SIEGE.conf 192.168.40.40 <mot-de-passe>
+- HEURE : la synchronisation FortiGuard (NTP) ne marche pas sans vrai
+  accès Internet dans GNS3. Ce n'est pas bloquant pour la maquette.
+- ADMINISTRATION WEB : depuis un poste du VLAN 30 (PC-IT1) :
+  https://192.168.30.254:8443
 
 
-5. COMMANDES DE VERIFICATION
+6. COMMANDES DE VERIFICATION
 ----------------------------
-Sur les FortiGate :
-  get system interface physical            état des ports
-  get router info routing-table all        table de routage
-  get vpn ipsec tunnel summary             état du tunnel IPsec
-  diagnose vpn ike gateway list            détail de la phase 1
+R-INTERNET :
+  show ip interface brief
+  ping 203.0.113.2
+  ping 198.51.100.2
+
+FortiGate :
+  get system interface physical
+  get router info routing-table all
+  get vpn ipsec tunnel summary
+  diagnose vpn ike gateway list
+  execute ping 203.0.113.1                  (vers R-INTERNET)
+  execute ping 8.8.8.8                      (Internet simulé)
   execute ping-options source 192.168.10.254
-  execute ping 192.168.120.254             ping du siège vers le site distant
-  show firewall policy                     liste des politiques
+  execute ping 192.168.120.254              (siège -> site distant par le VPN)
 
-Sur les switchs :
-  show vlan brief                          VLAN et ports
-  show interfaces trunk                    trunks et VLAN autorisés
-  show spanning-tree summary               Spanning Tree
-  show port-security                       ports protégés
-  show ip interface brief                  adresse d'administration
-  show ip ssh                              SSH version 2 actif
+Postes VPCS :
+  show ip                                   (adresse reçue par DHCP)
+  ping 192.168.10.254                       (passerelle de son VLAN)
 
-Tests de fonctionnement : voir le chapitre 7.2 du rapport (tests T01 à T30).
+Tests complets : chapitre 7.2 du rapport (T01 à T30).

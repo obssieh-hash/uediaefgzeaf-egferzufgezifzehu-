@@ -1,0 +1,43 @@
+SWITCHS ETHERNET GNS3 - CONFIGURATION DES PORTS
+================================================
+Les switchs Ethernet de GNS3 ne se configurent pas en ligne de commande.
+Clic droit sur le switch > Configurer. Pour chaque port : choisir le
+numéro de port, le VLAN et le type (access ou dot1q), puis "Ajouter".
+Les ports dot1q (trunk 802.1Q) transportent tous les VLAN.
+
+SW-COEUR
+--------
+Port  Type    VLAN       Raccordé à
+0     dot1q   1 (natif)  FGT-SIEGE port3 (trunk VLAN 10, 20, 30, 40)
+1     dot1q   1 (natif)  SW-ACCES port 0
+2     dot1q   1 (natif)  SW-SERVEURS port 0
+
+SW-SERVEURS
+-----------
+Port  Type    VLAN       Raccordé à
+0     dot1q   1 (natif)  SW-COEUR port 2
+1     access  40         Serveur AD / DNS (192.168.40.10)
+2     access  40         Serveur PostgreSQL (192.168.40.20)
+3     access  40         Serveur de fichiers (192.168.40.30)
+4     access  40         Serveur de sauvegarde (192.168.40.40)
+5     access  40         Serveur Syslog (192.168.40.50)
+
+SW-ACCES
+--------
+Port  Type    VLAN       Raccordé à
+0     dot1q   1 (natif)  SW-COEUR port 1
+1     access  10         PC-DIR1 (Direction)
+2     access  10         PC-DIR2 (Direction)
+3     access  20         PC-COM1 (Commercial)
+4     access  20         PC-COM2 (Commercial)
+5     access  30         PC-IT1 (IT)
+
+POSTES VPCS DU SIEGE
+--------------------
+# Dans la console de chaque poste VPCS (adresse par DHCP du FortiGate)
+dhcp
+show ip
+
+# Ou adresse fixe, par exemple pour PC-DIR1 :
+ip 192.168.10.101 255.255.255.0 192.168.10.254
+save

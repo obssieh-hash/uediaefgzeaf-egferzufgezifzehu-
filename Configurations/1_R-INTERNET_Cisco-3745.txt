@@ -1,0 +1,48 @@
+! =====================================================================
+! R-INTERNET — Cisco 3745 (Dynamips dans GNS3) — simulation d'Internet
+! Avant de démarrer : ajouter le module NM-1FE-TX dans le slot 1.
+! A coller dans la console du routeur. Remplacer les valeurs entre < >.
+! =====================================================================
+! ===== Base =====
+enable
+configure terminal
+hostname R-INTERNET
+no ip domain-lookup
+service password-encryption
+enable secret <mot-de-passe-enable>
+banner motd ^R-INTERNET - routeur de simulation d'Internet (maquette GNS3)^
+!
+! ===== Lien vers le FortiGate du siège (port1) =====
+interface FastEthernet0/0
+ description VERS-FGT-SIEGE-port1
+ ip address 203.0.113.1 255.255.255.252
+ no shutdown
+!
+! ===== Lien vers le FortiGate distant (port1) =====
+interface FastEthernet0/1
+ description VERS-FGT-DISTANT-port1
+ ip address 198.51.100.1 255.255.255.252
+ no shutdown
+!
+! ===== Poste de test "Internet" (module NM-1FE-TX en slot 1) =====
+interface FastEthernet1/0
+ description POSTE-TEST-INTERNET
+ ip address 192.0.2.1 255.255.255.0
+ no shutdown
+!
+! ===== Serveur Internet simulé (pour les tests de ping) =====
+interface Loopback0
+ description SERVEUR-INTERNET-SIMULE
+ ip address 8.8.8.8 255.255.255.255
+!
+! ===== Accès console et distant =====
+line console 0
+ logging synchronous
+ exec-timeout 10 0
+line vty 0 4
+ password <mot-de-passe-vty>
+ login
+ exec-timeout 10 0
+!
+end
+write memory
