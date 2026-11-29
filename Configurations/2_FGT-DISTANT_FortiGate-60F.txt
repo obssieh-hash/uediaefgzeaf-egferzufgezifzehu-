@@ -1,0 +1,332 @@
+# =====================================================================
+# FGT-DISTANT — Fortinet FortiGate 60F — Site 2 (Distant)
+# Configuration à coller dans la console CLI du FortiGate, dans l'ordre.
+# Remplacer d'abord toutes les valeurs entre < > (voir LISEZ-MOI.txt).
+# Les lignes qui commencent par # sont des titres : ne pas les coller.
+# =====================================================================
+
+# ===== 1. Paramètres généraux et interfaces =====
+config system global
+    set hostname "FGT-DISTANT"
+    set admin-sport 8443
+    set admintimeout 10
+    set admin-lockout-threshold 3
+    set admin-lockout-duration 300
+end
+config system dns
+    set primary 192.168.40.10
+    set secondary 9.9.9.9
+end
+config system ntp
+    set ntpsync enable
+    set type fortiguard
+    set server-mode enable
+    set interface "VLAN110-IT"
+end
+config system interface
+    edit "wan1"
+        set alias "WAN"
+        set mode static
+        set ip <IP-publique-site-distant> <masque>
+        set allowaccess ping
+        set role wan
+    next
+    edit "internal1"
+        set alias "LAN-TRUNK"
+        set role lan
+    next
+    edit "VLAN110-IT"
+        set interface "internal1"
+        set vlanid 110
+        set ip 192.168.110.254 255.255.255.0
+        set allowaccess ping https ssh
+        set role lan
+    next
+    edit "VLAN120-USERS"
+        set interface "internal1"
+        set vlanid 120
+        set ip 192.168.120.254 255.255.255.0
+        set allowaccess ping
+        set role lan
+    next
+end
+
+# ===== 2. Administration et DHCP =====
+config system admin
+    edit "admin-it"
+        set accprofile "super_admin"
+        set trusthost1 192.168.110.0 255.255.255.0
+        set trusthost2 192.168.30.0 255.255.255.0
+        set password <mot-de-passe-fort>
+    next
+end
+config system dhcp server
+    edit 110
+        set interface "VLAN110-IT"
+        set default-gateway 192.168.110.254
+        set netmask 255.255.255.0
+        set dns-service specify
+        set dns-server1 192.168.40.10
+        set ntp-service local
+        set lease-time 28800
+        config ip-range
+            edit 1
+                set start-ip 192.168.110.100
+                set end-ip 192.168.110.150
+            next
+        end
+    next
+    edit 120
+        set interface "VLAN120-USERS"
+        set default-gateway 192.168.120.254
+        set netmask 255.255.255.0
+        set dns-service specify
+        set dns-server1 192.168.40.10
+        set ntp-service local
+        set lease-time 28800
+        config ip-range
+            edit 1
+                set start-ip 192.168.120.100
+                set end-ip 192.168.120.200
+            next
+        end
+    next
+end
+
+# ===== 3. Objets et services (avant le tunnel) =====
+config firewall address
+    edit "NET-DISTANT-IT"
+        set subnet 192.168.110.0 255.255.255.0
+    next
+    edit "NET-DISTANT-USERS"
+        set subnet 192.168.120.0 255.255.255.0
+    next
+    edit "NET-DIR"
+        set subnet 192.168.10.0 255.255.255.0
+    next
+    edit "NET-COM"
+        set subnet 192.168.20.0 255.255.255.0
+    next
+    edit "NET-IT"
+        set subnet 192.168.30.0 255.255.255.0
+    next
+    edit "NET-SERVEURS"
+        set subnet 192.168.40.0 255.255.255.0
+    next
+    edit "NET-DMZ"
+        set subnet 172.16.0.0 255.255.255.0
+    next
+    edit "SRV-ODOO"
+        set subnet 172.16.0.10 255.255.255.255
+    next
+    edit "SRV-AD"
+        set subnet 192.168.40.10 255.255.255.255
+    next
+    edit "SRV-FICHIERS"
+        set subnet 192.168.40.30 255.255.255.255
+    next
+    edit "SRV-BACKUP"
+        set subnet 192.168.40.40 255.255.255.255
+    next
+    edit "SRV-COPIE-DISTANT"
+        set subnet 192.168.110.20 255.255.255.255
+    next
+end
+config firewall addrgrp
+    edit "GRP-DISTANT"
+        set member "NET-DISTANT-IT" "NET-DISTANT-USERS"
+    next
+    edit "GRP-SIEGE"
+        set member "NET-DIR" "NET-COM" "NET-IT" "NET-SERVEURS" "NET-DMZ"
+    next
+end
+config firewall service custom
+    edit "ADMIN-FGT"
+        set tcp-portrange 8443
+    next
+end
+config firewall service group
+    edit "SVC-WEB"
+        set member "HTTP" "HTTPS" "DNS"
+    next
+    edit "SVC-AD-FICHIERS"
+        set member "DNS" "KERBEROS" "LDAP" "SMB" "NTP"
+    next
+    edit "SVC-ADMIN"
+        set member "SSH" "HTTPS" "ADMIN-FGT" "PING"
+    next
+end
+
+# ===== 4. Tunnel VPN IPsec vers le siège =====
+config vpn ipsec phase1-interface
+    edit "VPN-SIEGE"
+        set interface "wan1"
+        set ike-version 2
+        set peertype any
+        set net-device disable
+        set proposal aes256-sha256
+        set dhgrp 14
+        set keylife 86400
+        set dpd on-idle
+        set remote-gw <IP-publique-siege>
+        set psksecret <cle-pre-partagee>
+    next
+end
+config vpn ipsec phase2-interface
+    edit "VPN-SIEGE-P2"
+        set phase1name "VPN-SIEGE"
+        set proposal aes256-sha256
+        set pfs enable
+        set dhgrp 14
+        set keylifeseconds 43200
+        set auto-negotiate enable
+        set src-addr-type name
+        set dst-addr-type name
+        set src-name "GRP-DISTANT"
+        set dst-name "GRP-SIEGE"
+    next
+end
+config system interface
+    edit "VPN-SIEGE"
+        set ip 10.0.0.2 255.255.255.255
+        set remote-ip 10.0.0.1 255.255.255.252
+        set allowaccess ping https ssh
+    next
+end
+
+# ===== 5. Routes statiques =====
+config router static
+    edit 1
+        set gateway <passerelle-operateur-distant>
+        set device "wan1"
+        set comment "Route par defaut"
+    next
+    edit 2
+        set dst 192.168.10.0 255.255.255.0
+        set device "VPN-SIEGE"
+    next
+    edit 3
+        set dst 192.168.20.0 255.255.255.0
+        set device "VPN-SIEGE"
+    next
+    edit 4
+        set dst 192.168.30.0 255.255.255.0
+        set device "VPN-SIEGE"
+    next
+    edit 5
+        set dst 192.168.40.0 255.255.255.0
+        set device "VPN-SIEGE"
+    next
+    edit 6
+        set dst 172.16.0.0 255.255.255.0
+        set device "VPN-SIEGE"
+    next
+    edit 12
+        set dst 192.168.10.0 255.255.255.0
+        set blackhole enable
+        set distance 254
+    next
+    edit 13
+        set dst 192.168.20.0 255.255.255.0
+        set blackhole enable
+        set distance 254
+    next
+    edit 14
+        set dst 192.168.30.0 255.255.255.0
+        set blackhole enable
+        set distance 254
+    next
+    edit 15
+        set dst 192.168.40.0 255.255.255.0
+        set blackhole enable
+        set distance 254
+    next
+    edit 16
+        set dst 172.16.0.0 255.255.255.0
+        set blackhole enable
+        set distance 254
+    next
+end
+
+# ===== 6. Politiques et journaux =====
+config firewall policy
+    edit 1
+        set name "Users-vers-Internet"
+        set srcintf "VLAN110-IT" "VLAN120-USERS"
+        set dstintf "wan1"
+        set srcaddr "GRP-DISTANT"
+        set dstaddr "all"
+        set action accept
+        set schedule "always"
+        set service "SVC-WEB"
+        set nat enable
+        set utm-status enable
+        set ssl-ssh-profile "certificate-inspection"
+        set av-profile "default"
+        set webfilter-profile "default"
+        set dnsfilter-profile "default"
+        set application-list "default"
+        set ips-sensor "default"
+        set logtraffic all
+    next
+    edit 2
+        set name "Users-vers-Odoo-Siege"
+        set srcintf "VLAN110-IT" "VLAN120-USERS"
+        set dstintf "VPN-SIEGE"
+        set srcaddr "GRP-DISTANT"
+        set dstaddr "SRV-ODOO"
+        set action accept
+        set schedule "always"
+        set service "HTTPS"
+        set logtraffic all
+    next
+    edit 3
+        set name "Users-vers-Serveurs-Siege"
+        set srcintf "VLAN110-IT" "VLAN120-USERS"
+        set dstintf "VPN-SIEGE"
+        set srcaddr "GRP-DISTANT"
+        set dstaddr "SRV-AD" "SRV-FICHIERS"
+        set action accept
+        set schedule "always"
+        set service "SVC-AD-FICHIERS"
+        set logtraffic all
+    next
+    edit 4
+        set name "IT-Distant-vers-Siege-Admin"
+        set srcintf "VLAN110-IT"
+        set dstintf "VPN-SIEGE"
+        set srcaddr "NET-DISTANT-IT"
+        set dstaddr "NET-SERVEURS" "NET-DMZ"
+        set action accept
+        set schedule "always"
+        set service "SVC-ADMIN"
+        set logtraffic all
+    next
+    edit 5
+        set name "IT-Siege-vers-Distant-Admin"
+        set srcintf "VPN-SIEGE"
+        set dstintf "VLAN110-IT" "VLAN120-USERS"
+        set srcaddr "NET-IT"
+        set dstaddr "GRP-DISTANT"
+        set action accept
+        set schedule "always"
+        set service "SVC-ADMIN"
+        set logtraffic all
+    next
+    edit 6
+        set name "Backup-Siege-vers-Copie"
+        set srcintf "VPN-SIEGE"
+        set dstintf "VLAN110-IT"
+        set srcaddr "SRV-BACKUP"
+        set dstaddr "SRV-COPIE-DISTANT"
+        set action accept
+        set schedule "always"
+        set service "SSH"
+        set logtraffic all
+    next
+end
+config log syslogd setting
+    set status enable
+    set server "192.168.40.50"
+    set mode reliable
+end

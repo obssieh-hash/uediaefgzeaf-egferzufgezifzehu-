@@ -1,0 +1,104 @@
+! =====================================================================
+! SW-DISTANT — Cisco Catalyst C9200L-24T-4G — Site 2
+! A coller dans la console du switch (cable console). Remplacer les < >.
+! =====================================================================
+! ===== Base et sécurisation =====
+enable
+configure terminal
+hostname SW-DISTANT
+no ip domain-lookup
+ip domain-name infosecu.local
+service password-encryption
+enable secret <mot-de-passe-enable>
+username admin privilege 15 secret <mot-de-passe-admin>
+banner motd ^Acces reserve au personnel autorise. Toute connexion est journalisee.^
+!
+! ===== Acces SSH uniquement =====
+crypto key generate rsa general-keys modulus 2048
+ip ssh version 2
+ip ssh time-out 60
+ip ssh authentication-retries 3
+line console 0
+ login local
+ exec-timeout 10 0
+line vty 0 15
+ login local
+ transport input ssh
+ exec-timeout 10 0
+!
+! ===== Administration, heure et journaux =====
+interface Vlan110
+ description ADMINISTRATION
+ ip address 192.168.110.2 255.255.255.0
+ no shutdown
+ip default-gateway 192.168.110.254
+ip route 0.0.0.0 0.0.0.0 192.168.110.254
+ntp server 192.168.110.254
+clock timezone EAT 3
+logging host 192.168.40.50
+logging trap informational
+service timestamps log datetime msec
+!
+! ===== Spanning Tree et VLAN poubelle =====
+spanning-tree mode rapid-pvst
+vlan 999
+ name INUTILISE
+!
+! ===== VLAN =====
+vlan 110
+ name IT-DISTANT
+vlan 120
+ name UTILISATEURS
+spanning-tree vlan 110,120 priority 4096
+!
+! ===== Trunk vers le FortiGate distant =====
+interface GigabitEthernet1/0/1
+ description TRUNK-FORTIGATE-DISTANT-internal1
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 110,120
+ switchport nonegotiate
+ no shutdown
+!
+! ===== Serveur de copie des sauvegardes (VLAN 110) =====
+interface GigabitEthernet1/0/2
+ description SRV-COPIE-192.168.110.20
+ switchport mode access
+ switchport access vlan 110
+ switchport port-security
+ switchport port-security maximum 1
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+!
+! ===== Postes IT distant (VLAN 110) =====
+interface range GigabitEthernet1/0/3 - 6
+ description POSTES-IT-DISTANT
+ switchport mode access
+ switchport access vlan 110
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+!
+! ===== Postes utilisateurs (VLAN 120) =====
+interface range GigabitEthernet1/0/7 - 20
+ description POSTES-UTILISATEURS
+ switchport mode access
+ switchport access vlan 120
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security violation restrict
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+!
+! ===== Ports inutilises =====
+interface range GigabitEthernet1/0/21 - 24
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+!
+end
+copy running-config startup-config

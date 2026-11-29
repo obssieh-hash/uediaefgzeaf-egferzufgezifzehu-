@@ -1,0 +1,531 @@
+# =====================================================================
+# FGT-SIEGE — Fortinet FortiGate 100F — Site 1 (Siège)
+# Configuration à coller dans la console CLI du FortiGate, dans l'ordre.
+# Remplacer d'abord toutes les valeurs entre < > (voir LISEZ-MOI.txt).
+# Les lignes qui commencent par # sont des titres : ne pas les coller.
+# =====================================================================
+
+# ===== 1. Paramètres généraux, DNS, heure =====
+config system global
+    set hostname "FGT-SIEGE"
+    set admin-sport 8443
+    set admin-ssh-port 22
+    set admintimeout 10
+    set admin-lockout-threshold 3
+    set admin-lockout-duration 300
+end
+config system dns
+    set primary 192.168.40.10
+    set secondary 9.9.9.9
+end
+config system ntp
+    set ntpsync enable
+    set type fortiguard
+    set server-mode enable
+    set interface "VLAN30-IT"
+end
+
+# ===== 2. Interfaces et VLAN =====
+config system interface
+    edit "wan1"
+        set alias "WAN"
+        set mode static
+        set ip <IP-publique-siege> <masque>
+        set allowaccess ping
+        set role wan
+    next
+    edit "dmz"
+        set alias "DMZ"
+        set ip 172.16.0.254 255.255.255.0
+        set allowaccess ping
+        set role dmz
+    next
+    edit "port1"
+        set alias "LAN-TRUNK"
+        set role lan
+    next
+    edit "VLAN10-DIR"
+        set interface "port1"
+        set vlanid 10
+        set ip 192.168.10.254 255.255.255.0
+        set allowaccess ping
+        set role lan
+    next
+    edit "VLAN20-COM"
+        set interface "port1"
+        set vlanid 20
+        set ip 192.168.20.254 255.255.255.0
+        set allowaccess ping
+        set role lan
+    next
+    edit "VLAN30-IT"
+        set interface "port1"
+        set vlanid 30
+        set ip 192.168.30.254 255.255.255.0
+        set allowaccess ping https ssh
+        set role lan
+    next
+    edit "VLAN40-SRV"
+        set interface "port1"
+        set vlanid 40
+        set ip 192.168.40.254 255.255.255.0
+        set allowaccess ping
+        set role lan
+    next
+end
+
+# ===== 3. Compte d'administration =====
+config system admin
+    edit "admin-it"
+        set accprofile "super_admin"
+        set trusthost1 192.168.30.0 255.255.255.0
+        set password <mot-de-passe-fort>
+    next
+end
+
+# ===== 4. DHCP =====
+config system dhcp server
+    edit 10
+        set interface "VLAN10-DIR"
+        set default-gateway 192.168.10.254
+        set netmask 255.255.255.0
+        set dns-service specify
+        set dns-server1 192.168.40.10
+        set ntp-service local
+        set lease-time 28800
+        config ip-range
+            edit 1
+                set start-ip 192.168.10.100
+                set end-ip 192.168.10.200
+            next
+        end
+    next
+    edit 20
+        set interface "VLAN20-COM"
+        set default-gateway 192.168.20.254
+        set netmask 255.255.255.0
+        set dns-service specify
+        set dns-server1 192.168.40.10
+        set ntp-service local
+        set lease-time 28800
+        config ip-range
+            edit 1
+                set start-ip 192.168.20.100
+                set end-ip 192.168.20.200
+            next
+        end
+    next
+    edit 30
+        set interface "VLAN30-IT"
+        set default-gateway 192.168.30.254
+        set netmask 255.255.255.0
+        set dns-service specify
+        set dns-server1 192.168.40.10
+        set ntp-service local
+        set lease-time 28800
+        config ip-range
+            edit 1
+                set start-ip 192.168.30.100
+                set end-ip 192.168.30.150
+            next
+        end
+    next
+end
+
+# ===== 5. Objets d'adresses =====
+config firewall address
+    edit "NET-DIR"
+        set subnet 192.168.10.0 255.255.255.0
+        set allow-routing enable
+    next
+    edit "NET-COM"
+        set subnet 192.168.20.0 255.255.255.0
+        set allow-routing enable
+    next
+    edit "NET-IT"
+        set subnet 192.168.30.0 255.255.255.0
+        set allow-routing enable
+    next
+    edit "NET-SERVEURS"
+        set subnet 192.168.40.0 255.255.255.0
+        set allow-routing enable
+    next
+    edit "NET-DMZ"
+        set subnet 172.16.0.0 255.255.255.0
+        set allow-routing enable
+    next
+    edit "NET-DISTANT-IT"
+        set subnet 192.168.110.0 255.255.255.0
+        set allow-routing enable
+    next
+    edit "NET-DISTANT-USERS"
+        set subnet 192.168.120.0 255.255.255.0
+        set allow-routing enable
+    next
+    edit "SRV-ODOO"
+        set subnet 172.16.0.10 255.255.255.255
+    next
+    edit "SRV-AD"
+        set subnet 192.168.40.10 255.255.255.255
+    next
+    edit "SRV-PGSQL"
+        set subnet 192.168.40.20 255.255.255.255
+    next
+    edit "SRV-FICHIERS"
+        set subnet 192.168.40.30 255.255.255.255
+    next
+    edit "SRV-BACKUP"
+        set subnet 192.168.40.40 255.255.255.255
+    next
+    edit "SRV-SYSLOG"
+        set subnet 192.168.40.50 255.255.255.255
+    next
+    edit "SRV-COPIE-DISTANT"
+        set subnet 192.168.110.20 255.255.255.255
+    next
+end
+config firewall addrgrp
+    edit "GRP-USERS-SIEGE"
+        set member "NET-DIR" "NET-COM" "NET-IT"
+    next
+    edit "GRP-SIEGE"
+        set member "NET-DIR" "NET-COM" "NET-IT" "NET-SERVEURS" "NET-DMZ"
+        set allow-routing enable
+    next
+    edit "GRP-DISTANT"
+        set member "NET-DISTANT-IT" "NET-DISTANT-USERS"
+        set allow-routing enable
+    next
+end
+
+# ===== 6. Services =====
+config firewall service custom
+    edit "PostgreSQL"
+        set tcp-portrange 5432
+    next
+    edit "ADMIN-FGT"
+        set tcp-portrange 8443
+    next
+end
+config firewall service group
+    edit "SVC-WEB"
+        set member "HTTP" "HTTPS" "DNS"
+    next
+    edit "SVC-AD-FICHIERS"
+        set member "DNS" "KERBEROS" "LDAP" "SMB" "NTP"
+    next
+    edit "SVC-ADMIN"
+        set member "SSH" "HTTPS" "ADMIN-FGT" "PING"
+    next
+    edit "SVC-MAJ"
+        set member "HTTP" "HTTPS" "DNS" "NTP"
+    next
+end
+
+# ===== 7. Publication d'Odoo (VIP) et IPS =====
+config firewall vip
+    edit "VIP-ODOO-HTTPS"
+        set extip <IP-publique-siege>
+        set extintf "wan1"
+        set portforward enable
+        set mappedip "172.16.0.10"
+        set extport 443
+        set mappedport 443
+    next
+end
+config ips sensor
+    edit "IPS-ODOO"
+        set comment "Protection du serveur Odoo publie"
+        config entries
+            edit 1
+                set location server
+                set protocol HTTP
+                set severity medium high critical
+                set status enable
+                set action block
+                set log-packet enable
+            next
+        end
+    next
+end
+
+# ===== 8. Tunnel VPN IPsec vers le site 2 =====
+config vpn ipsec phase1-interface
+    edit "VPN-SITE"
+        set interface "wan1"
+        set ike-version 2
+        set peertype any
+        set net-device disable
+        set proposal aes256-sha256
+        set dhgrp 14
+        set keylife 86400
+        set dpd on-idle
+        set remote-gw <IP-publique-site-distant>
+        set psksecret <cle-pre-partagee>
+    next
+end
+config vpn ipsec phase2-interface
+    edit "VPN-SITE-P2"
+        set phase1name "VPN-SITE"
+        set proposal aes256-sha256
+        set pfs enable
+        set dhgrp 14
+        set keylifeseconds 43200
+        set auto-negotiate enable
+        set src-addr-type name
+        set dst-addr-type name
+        set src-name "GRP-SIEGE"
+        set dst-name "GRP-DISTANT"
+    next
+end
+config system interface
+    edit "VPN-SITE"
+        set ip 10.0.0.1 255.255.255.255
+        set remote-ip 10.0.0.2 255.255.255.252
+        set allowaccess ping
+    next
+end
+
+# ===== 9. Routes statiques (après le tunnel) =====
+config router static
+    edit 1
+        set gateway <passerelle-operateur-siege>
+        set device "wan1"
+        set comment "Route par defaut"
+    next
+    edit 2
+        set dst 192.168.110.0 255.255.255.0
+        set device "VPN-SITE"
+        set comment "Site distant - IT"
+    next
+    edit 3
+        set dst 192.168.120.0 255.255.255.0
+        set device "VPN-SITE"
+        set comment "Site distant - Utilisateurs"
+    next
+    edit 4
+        set dst 192.168.110.0 255.255.255.0
+        set blackhole enable
+        set distance 254
+    next
+    edit 5
+        set dst 192.168.120.0 255.255.255.0
+        set blackhole enable
+        set distance 254
+    next
+end
+
+# ===== 10. Politiques internes, Internet et DMZ =====
+config firewall policy
+    edit 1
+        set name "Users-vers-Internet"
+        set srcintf "VLAN10-DIR" "VLAN20-COM" "VLAN30-IT"
+        set dstintf "wan1"
+        set srcaddr "GRP-USERS-SIEGE"
+        set dstaddr "all"
+        set action accept
+        set schedule "always"
+        set service "SVC-WEB"
+        set nat enable
+        set utm-status enable
+        set ssl-ssh-profile "certificate-inspection"
+        set av-profile "default"
+        set webfilter-profile "default"
+        set dnsfilter-profile "default"
+        set application-list "default"
+        set ips-sensor "default"
+        set logtraffic all
+    next
+    edit 2
+        set name "Users-vers-Odoo"
+        set srcintf "VLAN10-DIR" "VLAN20-COM" "VLAN30-IT"
+        set dstintf "dmz"
+        set srcaddr "GRP-USERS-SIEGE"
+        set dstaddr "SRV-ODOO"
+        set action accept
+        set schedule "always"
+        set service "HTTPS"
+        set utm-status enable
+        set ips-sensor "default"
+        set logtraffic all
+    next
+    edit 3
+        set name "Internet-vers-Odoo"
+        set srcintf "wan1"
+        set dstintf "dmz"
+        set srcaddr "all"
+        set dstaddr "VIP-ODOO-HTTPS"
+        set action accept
+        set schedule "always"
+        set service "HTTPS"
+        set utm-status enable
+        set ips-sensor "IPS-ODOO"
+        set logtraffic all
+    next
+    edit 4
+        set name "Odoo-vers-PostgreSQL"
+        set srcintf "dmz"
+        set dstintf "VLAN40-SRV"
+        set srcaddr "SRV-ODOO"
+        set dstaddr "SRV-PGSQL"
+        set action accept
+        set schedule "always"
+        set service "PostgreSQL"
+        set utm-status enable
+        set ips-sensor "default"
+        set logtraffic all
+    next
+    edit 5
+        set name "Odoo-vers-Internet-MAJ"
+        set srcintf "dmz"
+        set dstintf "wan1"
+        set srcaddr "SRV-ODOO"
+        set dstaddr "all"
+        set action accept
+        set schedule "always"
+        set service "SVC-MAJ"
+        set nat enable
+        set utm-status enable
+        set ssl-ssh-profile "certificate-inspection"
+        set av-profile "default"
+        set ips-sensor "default"
+        set logtraffic all
+    next
+    edit 6
+        set name "Backup-vers-Odoo-SSH"
+        set srcintf "VLAN40-SRV"
+        set dstintf "dmz"
+        set srcaddr "SRV-BACKUP"
+        set dstaddr "SRV-ODOO"
+        set action accept
+        set schedule "always"
+        set service "SSH"
+        set logtraffic all
+    next
+    edit 7
+        set name "Users-vers-Serveurs"
+        set srcintf "VLAN10-DIR" "VLAN20-COM" "VLAN30-IT"
+        set dstintf "VLAN40-SRV"
+        set srcaddr "GRP-USERS-SIEGE"
+        set dstaddr "SRV-AD" "SRV-FICHIERS"
+        set action accept
+        set schedule "always"
+        set service "SVC-AD-FICHIERS"
+        set utm-status enable
+        set av-profile "default"
+        set ips-sensor "default"
+        set logtraffic all
+    next
+    edit 8
+        set name "IT-Administration"
+        set srcintf "VLAN30-IT"
+        set dstintf "VLAN40-SRV" "dmz"
+        set srcaddr "NET-IT"
+        set dstaddr "NET-SERVEURS" "NET-DMZ"
+        set action accept
+        set schedule "always"
+        set service "SVC-ADMIN"
+        set logtraffic all
+    next
+    edit 9
+        set name "Serveurs-vers-Internet-MAJ"
+        set srcintf "VLAN40-SRV"
+        set dstintf "wan1"
+        set srcaddr "NET-SERVEURS"
+        set dstaddr "all"
+        set action accept
+        set schedule "always"
+        set service "SVC-MAJ"
+        set nat enable
+        set utm-status enable
+        set ssl-ssh-profile "certificate-inspection"
+        set av-profile "default"
+        set ips-sensor "default"
+        set logtraffic all
+    next
+    edit 10
+        set name "DMZ-vers-LAN-refus"
+        set srcintf "dmz"
+        set dstintf "VLAN10-DIR" "VLAN20-COM" "VLAN30-IT" "VLAN40-SRV"
+        set srcaddr "all"
+        set dstaddr "all"
+        set action deny
+        set schedule "always"
+        set service "ALL"
+        set logtraffic all
+    next
+end
+
+# ===== 11. Politiques du tunnel IPsec =====
+config firewall policy
+    edit 20
+        set name "Distant-vers-Odoo"
+        set srcintf "VPN-SITE"
+        set dstintf "dmz"
+        set srcaddr "GRP-DISTANT"
+        set dstaddr "SRV-ODOO"
+        set action accept
+        set schedule "always"
+        set service "HTTPS"
+        set utm-status enable
+        set ips-sensor "default"
+        set logtraffic all
+    next
+    edit 21
+        set name "Distant-vers-Serveurs"
+        set srcintf "VPN-SITE"
+        set dstintf "VLAN40-SRV"
+        set srcaddr "GRP-DISTANT"
+        set dstaddr "SRV-AD" "SRV-FICHIERS"
+        set action accept
+        set schedule "always"
+        set service "SVC-AD-FICHIERS"
+        set utm-status enable
+        set av-profile "default"
+        set ips-sensor "default"
+        set logtraffic all
+    next
+    edit 22
+        set name "IT-Distant-Administration"
+        set srcintf "VPN-SITE"
+        set dstintf "VLAN40-SRV" "dmz"
+        set srcaddr "NET-DISTANT-IT"
+        set dstaddr "NET-SERVEURS" "NET-DMZ"
+        set action accept
+        set schedule "always"
+        set service "SVC-ADMIN"
+        set logtraffic all
+    next
+    edit 23
+        set name "IT-vers-Site-Distant"
+        set srcintf "VLAN30-IT"
+        set dstintf "VPN-SITE"
+        set srcaddr "NET-IT"
+        set dstaddr "GRP-DISTANT"
+        set action accept
+        set schedule "always"
+        set service "SVC-ADMIN"
+        set logtraffic all
+    next
+    edit 24
+        set name "Backup-vers-Copie-Distante"
+        set srcintf "VLAN40-SRV"
+        set dstintf "VPN-SITE"
+        set srcaddr "SRV-BACKUP"
+        set dstaddr "SRV-COPIE-DISTANT"
+        set action accept
+        set schedule "always"
+        set service "SSH"
+        set logtraffic all
+    next
+end
+
+# ===== 12. Journaux =====
+config log setting
+    set fwpolicy-implicit-log enable
+end
+config log syslogd setting
+    set status enable
+    set server "192.168.40.50"
+    set mode reliable
+end

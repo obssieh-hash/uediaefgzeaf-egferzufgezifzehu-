@@ -1,0 +1,88 @@
+! =====================================================================
+! SW-COEUR — Cisco Catalyst C9300-24T — Site 1
+! A coller dans la console du switch (cable console). Remplacer les < >.
+! =====================================================================
+! ===== Base et sécurisation =====
+enable
+configure terminal
+hostname SW-COEUR
+no ip domain-lookup
+ip domain-name infosecu.local
+service password-encryption
+enable secret <mot-de-passe-enable>
+username admin privilege 15 secret <mot-de-passe-admin>
+banner motd ^Acces reserve au personnel autorise. Toute connexion est journalisee.^
+!
+! ===== Acces SSH uniquement =====
+crypto key generate rsa general-keys modulus 2048
+ip ssh version 2
+ip ssh time-out 60
+ip ssh authentication-retries 3
+line console 0
+ login local
+ exec-timeout 10 0
+line vty 0 15
+ login local
+ transport input ssh
+ exec-timeout 10 0
+!
+! ===== Administration, heure et journaux =====
+interface Vlan30
+ description ADMINISTRATION
+ ip address 192.168.30.2 255.255.255.0
+ no shutdown
+ip default-gateway 192.168.30.254
+ip route 0.0.0.0 0.0.0.0 192.168.30.254
+ntp server 192.168.30.254
+clock timezone EAT 3
+logging host 192.168.40.50
+logging trap informational
+service timestamps log datetime msec
+!
+! ===== Spanning Tree et VLAN poubelle =====
+spanning-tree mode rapid-pvst
+vlan 999
+ name INUTILISE
+!
+! ===== VLAN =====
+vlan 10
+ name DIRECTION
+vlan 20
+ name COMMERCIAL
+vlan 30
+ name IT
+vlan 40
+ name SERVEURS
+spanning-tree vlan 10,20,30,40 priority 4096
+!
+! ===== Trunks =====
+interface GigabitEthernet1/0/1
+ description TRUNK-FORTIGATE-port1
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,20,30,40
+ switchport nonegotiate
+ no shutdown
+interface GigabitEthernet1/0/2
+ description TRUNK-SW-ACCES
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,20,30
+ switchport nonegotiate
+ no shutdown
+interface GigabitEthernet1/0/3
+ description TRUNK-SW-SERVEURS
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 30,40
+ switchport nonegotiate
+ no shutdown
+!
+! ===== Ports inutilises =====
+interface range GigabitEthernet1/0/4 - 24
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+!
+end
+copy running-config startup-config
