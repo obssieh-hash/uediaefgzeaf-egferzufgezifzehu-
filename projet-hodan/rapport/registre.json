@@ -1,0 +1,464 @@
+{
+ "toc": [
+  {
+   "level": 1,
+   "text": "Résumé exécutif",
+   "id": "h1"
+  },
+  {
+   "level": 1,
+   "text": "1. Introduction",
+   "id": "h2"
+  },
+  {
+   "level": 2,
+   "text": "1.1 Contexte",
+   "id": "h3"
+  },
+  {
+   "level": 2,
+   "text": "1.2 Objectifs",
+   "id": "h4"
+  },
+  {
+   "level": 2,
+   "text": "1.3 Périmètre",
+   "id": "h5"
+  },
+  {
+   "level": 2,
+   "text": "1.4 Démarche",
+   "id": "h6"
+  },
+  {
+   "level": 1,
+   "text": "2. Analyse de l’existant et des risques",
+   "id": "h7"
+  },
+  {
+   "level": 2,
+   "text": "2.1 Situation existante",
+   "id": "h8"
+  },
+  {
+   "level": 2,
+   "text": "2.2 Analyse des risques",
+   "id": "h9"
+  },
+  {
+   "level": 1,
+   "text": "3. Équipements utilisés",
+   "id": "h10"
+  },
+  {
+   "level": 2,
+   "text": "3.1 FortiGate F200",
+   "id": "h11"
+  },
+  {
+   "level": 2,
+   "text": "3.2 Routeur Cisco 3745",
+   "id": "h12"
+  },
+  {
+   "level": 2,
+   "text": "3.3 Commutateur cœur Cisco IOSvL2",
+   "id": "h13"
+  },
+  {
+   "level": 2,
+   "text": "3.4 Commutateur Ethernet GNS3",
+   "id": "h14"
+  },
+  {
+   "level": 2,
+   "text": "3.5 Serveurs Debian",
+   "id": "h15"
+  },
+  {
+   "level": 2,
+   "text": "3.6 Postes de travail (VM)",
+   "id": "h16"
+  },
+  {
+   "level": 2,
+   "text": "3.7 Postes VPCS",
+   "id": "h17"
+  },
+  {
+   "level": 2,
+   "text": "3.8 Logiciels et bilan des ressources",
+   "id": "h18"
+  },
+  {
+   "level": 1,
+   "text": "4. Architecture cible",
+   "id": "h19"
+  },
+  {
+   "level": 2,
+   "text": "4.1 Schéma de la maquette (APRÈS)",
+   "id": "h20"
+  },
+  {
+   "level": 2,
+   "text": "4.2 Défense en profondeur",
+   "id": "h21"
+  },
+  {
+   "level": 1,
+   "text": "5. Plan d’adressage",
+   "id": "h22"
+  },
+  {
+   "level": 2,
+   "text": "5.1 Internet simulé et liens WAN",
+   "id": "h23"
+  },
+  {
+   "level": 2,
+   "text": "5.2 Campus principal",
+   "id": "h24"
+  },
+  {
+   "level": 2,
+   "text": "5.3 Campus 2, centre de calcul et tunnels",
+   "id": "h25"
+  },
+  {
+   "level": 1,
+   "text": "6. Matrice des flux et politique de filtrage",
+   "id": "h26"
+  },
+  {
+   "level": 1,
+   "text": "7. Mise en œuvre des exigences",
+   "id": "h27"
+  },
+  {
+   "level": 2,
+   "text": "7.1 Portail captif et isolation des étudiants",
+   "id": "h28"
+  },
+  {
+   "level": 2,
+   "text": "7.2 Mode examen",
+   "id": "h29"
+  },
+  {
+   "level": 2,
+   "text": "7.3 Publication et protection des services",
+   "id": "h30"
+  },
+  {
+   "level": 2,
+   "text": "7.4 VPN IPsec",
+   "id": "h31"
+  },
+  {
+   "level": 2,
+   "text": "7.5 Filtrage web, DNS et applicatif",
+   "id": "h32"
+  },
+  {
+   "level": 2,
+   "text": "7.6 Authentification à deux facteurs des enseignants",
+   "id": "h33"
+  },
+  {
+   "level": 2,
+   "text": "7.7 Socle technique commun",
+   "id": "h34"
+  },
+  {
+   "level": 1,
+   "text": "8. Validation",
+   "id": "h35"
+  },
+  {
+   "level": 2,
+   "text": "8.1 Méthode",
+   "id": "h36"
+  },
+  {
+   "level": 2,
+   "text": "8.2 Cahier de tests détaillé",
+   "id": "h37"
+  },
+  {
+   "level": 2,
+   "text": "8.3 Scénario d’incident rejoué",
+   "id": "h38"
+  },
+  {
+   "level": 2,
+   "text": "8.4 Alertes du SIEM",
+   "id": "h39"
+  },
+  {
+   "level": 1,
+   "text": "9. Limites et recommandations",
+   "id": "h40"
+  },
+  {
+   "level": 2,
+   "text": "9.1 Erreurs détectées par les tests et corrigées",
+   "id": "h41"
+  },
+  {
+   "level": 2,
+   "text": "9.2 Points à valider sur la maquette GNS3",
+   "id": "h42"
+  },
+  {
+   "level": 1,
+   "text": "10. Conclusion",
+   "id": "h43"
+  },
+  {
+   "level": 1,
+   "text": "Bibliographie",
+   "id": "h44"
+  },
+  {
+   "level": 1,
+   "text": "Annexes — Configuration et vérification de chaque équipement",
+   "id": "h45"
+  },
+  {
+   "level": 2,
+   "text": "Annexe A — FAI-1 — Routeur Cisco 3745",
+   "id": "h46"
+  },
+  {
+   "level": 2,
+   "text": "Annexe B — FAI-2 — Routeur Cisco 3745",
+   "id": "h47"
+  },
+  {
+   "level": 2,
+   "text": "Annexe C — FG-CAMPUS-A — FortiGate F200 (HA primaire)",
+   "id": "h48"
+  },
+  {
+   "level": 2,
+   "text": "Annexe D — FG-CAMPUS-B — FortiGate F200 (HA secondaire)",
+   "id": "h49"
+  },
+  {
+   "level": 2,
+   "text": "Annexe E — FG-CAMPUS2 — FortiGate F200 (second campus)",
+   "id": "h50"
+  },
+  {
+   "level": 2,
+   "text": "Annexe F — FG-CALCUL — FortiGate F200 (centre de calcul)",
+   "id": "h51"
+  },
+  {
+   "level": 2,
+   "text": "Annexe G — SW-CŒUR — Commutateur cœur (IOSvL2)",
+   "id": "h52"
+  },
+  {
+   "level": 2,
+   "text": "Annexe H — SW-SALLES, SW-C2, SW-DMZ, SW-WAN1/2, SW-CALC — switchs intégrés GNS3",
+   "id": "h53"
+  },
+  {
+   "level": 2,
+   "text": "Annexe I — Postes VPCS / VM",
+   "id": "h54"
+  },
+  {
+   "level": 2,
+   "text": "Annexe J — SRV-CA (20.0.0.6) — PKI interne",
+   "id": "h55"
+  },
+  {
+   "level": 2,
+   "text": "Annexe K — SRV-LDAP (20.0.0.5) — Annuaire OpenLDAP",
+   "id": "h56"
+  },
+  {
+   "level": 2,
+   "text": "Annexe L — SRV-LDAP — FreeRADIUS (MFA enseignants)",
+   "id": "h57"
+  },
+  {
+   "level": 2,
+   "text": "Annexe M — SRV-SIEM (20.0.0.7) — rsyslog + alertes",
+   "id": "h58"
+  },
+  {
+   "level": 2,
+   "text": "Annexe N — SRV-MOODLE, SRV-MAIL, SRV-SCOL, SRV-EXAM, PC-EXT — services",
+   "id": "h59"
+  },
+  {
+   "level": 2,
+   "text": "Annexe O — Scripts d'exploitation (exclusion, sauvegarde, mode examen)",
+   "id": "h60"
+  }
+ ],
+ "figs": [
+  {
+   "text": "Figure 1 — Schéma de l’existant (AVANT)",
+   "id": "f1"
+  },
+  {
+   "text": "Figure 2 — FortiGate F200",
+   "id": "f2"
+  },
+  {
+   "text": "Figure 3 — Routeur Cisco 3745",
+   "id": "f3"
+  },
+  {
+   "text": "Figure 4 — Commutateur cœur Cisco IOSvL2",
+   "id": "f4"
+  },
+  {
+   "text": "Figure 5 — Commutateur Ethernet GNS3",
+   "id": "f5"
+  },
+  {
+   "text": "Figure 6 — Serveurs Debian",
+   "id": "f6"
+  },
+  {
+   "text": "Figure 7 — Postes de travail (VM)",
+   "id": "f7"
+  },
+  {
+   "text": "Figure 8 — Postes VPCS",
+   "id": "f8"
+  },
+  {
+   "text": "Figure 9 — Topologie de la maquette GNS3 (APRÈS)",
+   "id": "f9"
+  },
+  {
+   "text": "Figure 10 — Journaux FortiGate du scénario d’incident reçus par le SIEM",
+   "id": "f10"
+  }
+ ],
+ "tabs": [
+  {
+   "text": "Tableau 1 — Planning du projet",
+   "id": "t1"
+  },
+  {
+   "text": "Tableau 2 — Constats de l’audit de l’existant",
+   "id": "t2"
+  },
+  {
+   "text": "Tableau 3 — Analyse des risques",
+   "id": "t3"
+  },
+  {
+   "text": "Tableau 4 — Caractéristiques — FortiGate F200",
+   "id": "t4"
+  },
+  {
+   "text": "Tableau 5 — Caractéristiques — Routeur Cisco 3745",
+   "id": "t5"
+  },
+  {
+   "text": "Tableau 6 — Caractéristiques — Commutateur cœur Cisco IOSvL2",
+   "id": "t6"
+  },
+  {
+   "text": "Tableau 7 — Caractéristiques — Commutateur Ethernet GNS3",
+   "id": "t7"
+  },
+  {
+   "text": "Tableau 8 — Caractéristiques — Serveurs Debian",
+   "id": "t8"
+  },
+  {
+   "text": "Tableau 9 — Caractéristiques — Postes de travail (VM)",
+   "id": "t9"
+  },
+  {
+   "text": "Tableau 10 — Caractéristiques — Postes VPCS",
+   "id": "t10"
+  },
+  {
+   "text": "Tableau 11 — Logiciels utilisés",
+   "id": "t11"
+  },
+  {
+   "text": "Tableau 12 — Bilan des ressources de la maquette",
+   "id": "t12"
+  },
+  {
+   "text": "Tableau 13 — Mesures par couche de défense en profondeur",
+   "id": "t13"
+  },
+  {
+   "text": "Tableau 14 — Adressage Internet et WAN",
+   "id": "t14"
+  },
+  {
+   "text": "Tableau 15 — Adressage du campus principal",
+   "id": "t15"
+  },
+  {
+   "text": "Tableau 16 — Adressage du campus 2 et du centre de calcul",
+   "id": "t16"
+  },
+  {
+   "text": "Tableau 17 — Tunnels IPsec",
+   "id": "t17"
+  },
+  {
+   "text": "Tableau 18 — Matrice des flux (toutes les lignes sont journalisées)",
+   "id": "t18"
+  },
+  {
+   "text": "Tableau 19 — Paramètres du portail captif",
+   "id": "t19"
+  },
+  {
+   "text": "Tableau 20 — Planifications du mode examen",
+   "id": "t20"
+  },
+  {
+   "text": "Tableau 21 — Publication des services",
+   "id": "t21"
+  },
+  {
+   "text": "Tableau 22 — Paramètres des tunnels IPsec",
+   "id": "t22"
+  },
+  {
+   "text": "Tableau 23 — Catégories filtrées pour les étudiants",
+   "id": "t23"
+  },
+  {
+   "text": "Tableau 24 — Mise en œuvre du socle technique commun",
+   "id": "t24"
+  },
+  {
+   "text": "Tableau 25 — Synthèse des résultats de tests",
+   "id": "t25"
+  },
+  {
+   "text": "Tableau 26 — Cahier de tests (79 tests)",
+   "id": "t26"
+  },
+  {
+   "text": "Tableau 27 — Alertes SIEM déclenchées",
+   "id": "t27"
+  },
+  {
+   "text": "Tableau 28 — Erreurs corrigées grâce aux tests",
+   "id": "t28"
+  },
+  {
+   "text": "Tableau 29 — Liste des annexes",
+   "id": "t29"
+  }
+ ]
+}
